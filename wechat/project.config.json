@@ -1,0 +1,11 @@
+{
+  "projectname": "QingyuCanals",
+  "compileType": "game",
+  "appid": "touristappid",
+  "libVersion": "latest",
+  "setting": {
+    "minified": true,
+    "es6": true,
+    "urlCheck": true
+  }
+}
