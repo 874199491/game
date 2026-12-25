@@ -40,7 +40,7 @@ run(19,5,[18,5],[17,4],[15,4],[15,5]);run(19,4,[18,5])
 large.add(1);large.add(0);large.add(4)
 nextStation=39;nextHome=16;started=true;clearing.clear()
 for(let i=0;i<116;i++)update(.025)
-hint('港区演练 · 可自由改渠')
+hint('路网演练 · 可自由修路')
 }
 if(testMode==='harbor')harbor()
 `

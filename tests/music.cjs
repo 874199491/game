@@ -38,6 +38,8 @@ async function test(){
  let c=advance(47000,14);assert(c[2]>.45);assert.equal(starts.length,3)
  let d=advance(1300,14,13);assert(d[0]<.09)
  let w=advance(4000,14,0,false,52);assert(w[0]>.26&&w[0]<.29)
+ for(let j=0;j<100;j++){now+=40;sound.scoreMix(now,false,14,0,0,false,true)}
+ assert(Math.abs(volumes.slice(-3)[0].value-.288)<.002,'music continues under weekly choice')
  advance(40,0,0,true);assert.equal(stops,0)
  advance(1300,0,0,true);assert.equal(stops,3)
  advance(1300);assert.equal(starts.length,6);assert(starts[3][1]>0&&starts[3][1]<48)

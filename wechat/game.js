@@ -1,4 +1,4 @@
-// 青屿港 · 微信小游戏入口。所有界面在同一上屏画布绘制。
+// 青屿城 · 微信小游戏入口。所有界面在同一上屏画布绘制。
 const createGame=require('./core.js')
 const canvas=wx.createCanvas()
 let g=canvas.getContext('2d')
@@ -85,7 +85,7 @@ function gameAudio(){
 port.speaker=gameAudio()
 port.makeSheet=(width,height)=>{
  const sheet=wx.createCanvas()
- if(sheet===canvas||sheet===port.layer.canvas)return null
+ if(sheet===canvas||sheet===port.layer?.canvas)return null
  sheet.width=width;sheet.height=height
  return sheet
 }
@@ -99,6 +99,8 @@ function resize(){
  right=Math.max(12,W-(safe.right||W)+6);bottom=Math.max(6,H-(safe.bottom||H))
  capsule=wx.getMenuButtonBoundingClientRect&&wx.getMenuButtonBoundingClientRect()
  port.margin=Math.max(left,right,36)
+ port.uiTop=top+45
+ port.uiBottom=bottom+61
  canvas.width=port.width=Math.round(W*D);canvas.height=port.height=Math.round(H*D)
  // Reuse a single off-screen canvas for the terrain and buildings.
  try{
@@ -110,15 +112,18 @@ function resize(){
  }catch(e){port.layer=null}
 }
 resize()
-const storage={getItem(k){return wx.getStorageSync(k)},setItem(k,v){if(k==='qingyu-water-v1'&&wx.setStorageSync)wx.setStorageSync(k,v);else if(wx.setStorage)wx.setStorage({key:k,data:v});else wx.setStorageSync(k,v)}}
+const storage={getItem(k){return wx.getStorageSync(k)},setItem(k,v){if((k==='qingyu-road-v1'||k==='qingyu-road-city')&&wx.setStorageSync)wx.setStorageSync(k,v);else if(wx.setStorage)wx.setStorage({key:k,data:v});else wx.setStorageSync(k,v)}}
 let controls,game,buttons=[],sleeping=false,contact=null,pinch=0,scene,dirty=false
 function $(id){return controls[id]||(controls[id]={textContent:'',className:'',open:false,showModal(){this.open=true},close(){this.open=false}})}
-let listening=false
+let listening=false,offerAt=null,delivery=null,cityChoice=false
+function chooseCity(){cityChoice=true;port.sound.hush();$('menu').close();$('confirmNew').open=true;port.interaction++}
 function reroll(){
+ cityChoice=false
  if(scene.dead||!scene.started&&!scene.R.size)return boot()
  port.sound.hush();$('menu').close();$('confirmNew').open=true
 }
 function boot(mode){
+ offerAt=null;delivery=null;cityChoice=false
  listening=false
  if(port.sound)port.sound.hush()
  if(hud)hud.key=null
@@ -131,13 +136,11 @@ function boot(mode){
 function box(x,y,w,h,r,f){if(!r){g.fillStyle=f;g.fillRect(x-w/2,y-h/2,w,h);return}g.beginPath();rounded(g,x-w/2,y-h/2,w,h,r);g.fillStyle=f;g.fill()}
 function dot(x,y,r,f){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=f;g.fill()}
 function text(v,x,y,n=13,f=ink){g.font='bold '+n+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=f;g.fillText(String(v),x,y)}
-function hit(x,y,w,h,fn){buttons.push({x,y,w,h,fn})}
+function hit(x,y,w,h,fn,meta){buttons.push({x,y,w,h,fn,...meta})}
 function line(...p){g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()}
 function icon(id,x,y,r,fg,bg){
  g.save();g.translate(x,y);g.scale(r/17,r/17);g.lineWidth=2.5;g.lineCap=g.lineJoin='round';g.strokeStyle=fg
  switch(id){
- case 'heat':
-  for(let i=0;i<3;i++){let h=8+6*i;box(-9+i*9,10-h/2,6,h,3,scene.trafficColors[i])}break
  case 'undo':line(-3,-9,-11,-1,-3,7);line(-10,-1,4,-1);g.beginPath();g.arc(4,5,6,-Math.PI/2,Math.PI/2);g.stroke();line(4,11,0,11);break
  case 'sound':
   line(-10,-3,-6,-3,-1,-8,-1,8,-6,3,-10,3,-10,-3)
@@ -145,20 +148,44 @@ function icon(id,x,y,r,fg,bg){
   else for(let radius of [5,10]){g.beginPath();g.arc(0,0,radius,-.76,.76);g.stroke()}
   break
  case 'menuBtn':for(let j of [-6,0,6])line(-8,j,8,j);break
- case 'palette':
-  if(scene.marine){dot(-1,0,10,ink);dot(3,-4,8,paper);dot(6,-4,2.3,gold)}
-  else{dot(0,0,6.3,'#f6ae2e');g.strokeStyle=ink;for(let i=0;i<8;i++){line(0,9.5,0,11);g.rotate(Math.PI/4)}}
-  break
  case 'fit':for(let k=0;k<4;k++){line(-8,-3,-8,-8,-3,-8);g.rotate(Math.PI/2)}break
  case 'del':line(-9,2,2,-9,9,-2,-2,9,-9,2,-4,-3,3,4);line(-3,9,10,9);break
- case 'ring':for(let k=0;k<2;k++){g.beginPath();g.arc(0,0,9,.15,2.8);g.stroke();line(-9,0,-9,5,-4,4);g.rotate(Math.PI)}break
- case 'link':for(let y of [-1,5]){g.beginPath();g.moveTo(-10,y+4);g.quadraticCurveTo(0,y-14,10,y+4);g.stroke()}line(-6,0,-6,9);line(6,0,6,9);break
- case 'pen':for(let y of [-6,0,6]){g.beginPath();g.moveTo(-10,y);g.quadraticCurveTo(-6,y-4,-2,y);g.quadraticCurveTo(3,y+4,9,y);g.stroke()}break
- case 'bridge':
-  line(-10,4,10,4);line(-7,-9,-7,8);line(7,-9,7,8)
-  g.beginPath();g.moveTo(-11,-3);g.lineTo(-7,-7);g.quadraticCurveTo(0,2,7,-7);g.lineTo(11,-3);g.stroke()
+ case 'ring':
+  g.lineWidth=3.4
+  g.beginPath();g.arc(0,0,7.4,0,2*Math.PI);g.stroke()
+  for(let i=0;i<3;i++){line(0,-8,0,-12);g.rotate(2*Math.PI/3)}
   break
- case 'lamp':dot(0,-5.8,4.9,'#ff5660');dot(0,5.8,4.9,'#20dc91');break
+ case 'link':
+  g.lineWidth=3
+  line(-8,-10,-3,-5);line(3,5,8,10)
+  line(-11,6,6,-11);line(-6,11,11,-6)
+  break
+ case 'pen':
+  // Flat road tiles share a single silhouette at both UI sizes.
+  g.rotate(-Math.PI/4)
+  for(let i=2;i>=0;i--){
+   let offset=(i-1)*3.5
+   box(-offset,offset,22,12,2.8,bg)
+   box(-offset,offset,20,10,2,fg)
+  }
+  for(let i=-1;i<=1;i++)box(3.5+i*5.6,-3.5,3.4,1.5,.7,bg)
+  break
+ case 'bridge':
+  g.lineWidth=2.2
+  line(-12,4,12,4);line(-7,-8,-7,8);line(7,-8,7,8)
+  g.beginPath();g.moveTo(-12,0);g.quadraticCurveTo(-8,-1,-7,-7)
+  g.quadraticCurveTo(0,4,7,-7);g.quadraticCurveTo(8,-1,12,0);g.stroke()
+  break
+ case 'lamp':
+  box(0,0,12,24,3,fg)
+  for(let y of [-7,0,7]){
+   for(let d of [-1,1]){
+    g.beginPath();g.moveTo(5*d,y-2.5);g.lineTo(9*d,y-2.5)
+    g.quadraticCurveTo(9*d,y+1,5*d,y+2);g.fillStyle=fg;g.fill()
+   }
+   dot(0,y,2.45,bg)
+  }
+  break
  case 'pan':for(let k=0;k<4;k++){line(0,0,0,-10);line(-4,-6,0,-10,4,-6);g.rotate(Math.PI/2)}break
  case 'pause':box(-4,0,5,17,1,fg);box(4,0,5,17,1,fg);break
  default:for(let u of id==='fast'?[-6,4]:[0]){g.beginPath();g.moveTo(u-4,-8);g.lineTo(u+6,0);g.lineTo(u-4,8);g.fillStyle=fg;g.fill()}
@@ -171,34 +198,44 @@ function panel(x,y,w,h,r,dark=false){
  box(x,y+1.5,w,h,r,dark?'#082c38':'#c4cdb6')
  box(x,y,w,h,r,dark?ink:paper)
 }
+function accent(id){
+ return id==='del'?'#ff967c':id==='pan'?'#66e1c8':gold
+}
 function tool(id,x,y,r,count,chosen){
- let bg=chosen?gold:ink
- g.save();g.translate(x,y)
- if(count===0&&!chosen)g.globalAlpha=.58
- let size=r*2+4
- if(chosen){
-  box(0,1,size+2,size,12,'#c27a23')
-  box(0,-1,size+2,size,12,bg)
-  box(0,-size*.5+1,size*.6,1,1,'#ffdc80')
- }else if($('pick').open)box(0,0,size,size,12,bg)
- let has=count!==undefined
- icon(id,has?-2:0,has?-3:0,r,chosen?deep:paper,bg)
+ const has=count!==undefined,size=2*r+8
+ const face=chosen?(id==='del'?'#b84339':id==='pan'?'#117969':ink):paper
+ const fg=chosen?paper:id==='del'?'#bd5143':id==='pan'?'#197a76':ink
+ const off=count===0&&!chosen, lift=chosen?5:0
+ g.save();g.translate(x,y-lift)
+ // Floating keys with a raised active face and a separate stock counter.
+ box(1,4,size+2,size+1,15,'#103e4f35')
+ box(0,2,size+2,size+1,15,chosen?deep:'#9eafa8')
+ box(0,0,size+2,size+1,15,chosen?accent(id):'#fffef9')
+ box(0,0,size-2,size-3,13,face)
+ if(off)g.globalAlpha=.45
+ icon(id,0,has?-3:0,r+1,fg,face)
+ g.globalAlpha=1
  if(has){
-  let x=r*.84,y=r*.68,w=count>99?30:count>9?24:19
-  box(x,y,w,18,9,deep);box(x,y,w-2.6,15.4,8,count?paper:'#ffb9a4')
-  text(count,x,y,11)
+  let cy=size/2-2,w=count>99?34:count>9?28:22
+  box(0,cy,w+3,19,10,chosen?deep:paper)
+  box(0,cy,w,16,8,chosen?accent(id):off?'#e1e5de':ink)
+  text(count,0,cy,12,chosen?deep:off?'#59666c':paper)
  }
  g.restore()
 }
 function button(id,x,y){
  let active=$(id).className==='active'||id==='menuBtn'
  let bg=active?ink:paper
- if(active)box(x,y,30,30,10,bg)
- icon(id,x,y,14,active?paper:ink,bg)
- hit(x,y,38,38,()=>$(id).onclick())
+ if(active){
+  if(id==='pause')bg=gold
+  if(id==='fast'||id==='play')bg='#097975'
+  box(x,y,31,31,11,bg)
+ }
+ icon(id,x,y,15,active&&id!=='pause'?paper:ink,bg)
+ hit(x,y,38,38,()=>$(id).onclick(),{id})
 }
-const toolIds=['del','ring','link','pen','bridge','lamp','pan']
-const controlIds=['heat','undo','pause','play','fast',...toolIds]
+const toolIds=['del','pen','bridge','link','ring','lamp','pan']
+const controlIds=['undo','pause','play','fast',...toolIds]
 let hud=null
 // One tightly packed control sheet, reused across rounds. The animated hand,
 // touch feedback and modal panels stay live. No full-size UI framebuffer.
@@ -220,44 +257,47 @@ function rebuildHUD(s,stock,ids,gap,r,y,rowY,edge,screen){
   }
   // Preserve the established traversal order of touch targets.
   area(left-4,rowY-21,246,44,0,0)
-  panel(left+76,rowY,152,34,15)
-  for(let [i,id] of ['menuBtn','palette','fit'].entries())button(id,left+19+38*i,rowY)
-  box(left+76,rowY,1,14,0,mist);box(left+114,rowY,1,14,0,mist)
+  panel(left+57,rowY,114,34,15)
+  for(let [i,id] of ['menuBtn','fit'].entries())button(id,left+19+38*i,rowY)
+  box(left+38,rowY,1,14,0,mist);box(left+76,rowY,1,14,0,mist)
   let first=Math.max(rowY+44,(capsule&&capsule.bottom||0)+23)
   area(W-right-40,first-21,44,122,500,0)
   panel(W-right-18,first+38,34,112,16)
   for(let [i,id] of ['pause','play','fast'].entries())button(id,W-right-18,first+i*38)
   area(left-4,rowY-21,246,44,0,0)
-  button('sound',left+133,rowY)
+  button('sound',left+95,rowY)
   area(left-4,rowY+22,44,84,450,0)
-  panel(left+18,rowY+63,34,74,16)
-  button('heat',left+18,rowY+44)
+  panel(left+18,rowY+45,35,35,14)
   g.save();if(!s.canUndo())g.globalAlpha=.38
-  button('undo',left+18,rowY+82);g.restore()
+  button('undo',left+18,rowY+45);g.restore()
   let span=Math.ceil(ids.length*gap)+20
   area(W/2-span/2,y-30,span,62,0,50)
-  panel(W/2,y,span-10,r*2+14,17,true)
   ids.forEach((id,i)=>{
    let x=W/2+(i-(ids.length-1)/2)*gap,active=$(id).className==='on'
    tool(id,x,y,r,stock[id],active)
-   hit(x,y,gap,2*r+16,()=>$(id).onclick())
+   hit(x,y,gap,2*r+16,()=>{if(id!=='link'||stock.link>0)$(id).onclick()},{id,tool:true,count:stock[id]})
   })
-  let mx=left+198
+  let mx=left+160
   if(mx+39<edge-190){
    area(left-4,rowY-21,246,44,0,0)
    panel(mx,rowY,76,34,15)
-   text('换一张',mx,rowY,13)
-   hit(mx,rowY,76,38,reroll)
+   text(s.marine?'重庆':'杭州',mx-9,rowY,13)
+   g.save();g.translate(mx+18,rowY);g.strokeStyle=ink;g.lineWidth=1.8
+   line(-4,-2,0,2,4,-2);g.restore()
+   hit(mx,rowY,76,38,chooseCity,{id:"city"})
   }
   area(edge-188,rowY-21,192,44,252,0)
   panel(edge-92,rowY,184,34,15)
   box(edge-151,rowY,62,30,13,ink)
   g.strokeStyle=gold;g.lineWidth=1.9;g.lineJoin='round';g.lineCap='round'
   let bx=edge-169
-  line(bx-7,rowY,bx-4,rowY+4,bx+4,rowY+4,bx+7,rowY,bx-7,rowY)
-  box(bx,rowY-3,7,4,1,gold)
+  box(bx,rowY+1,16,6,2,gold)
+  line(bx-6,rowY,bx-3,rowY-5,bx+3,rowY-5,bx+6,rowY)
+  for(let side of [-1,1])dot(bx+4*side,rowY+4,2,gold)
   text(s.score,edge-143,rowY,s.score>=10000?10:s.score>=1000?12:15,paper)
-  text($('time').textContent,edge-77,rowY,12)
+  text($('time').textContent,edge-77,rowY-3,12)
+  let weekday=Math.floor(s.t/8)%7
+  for(let i=0;i<7;i++)box(edge-77+(i-3)*10,rowY+9,8,3,1.5,i<weekday?'#12938d':i===weekday?'#ef9c28':'#d3dfd9')
   dot(edge-18,rowY,13,ink)
   for(let k=0;k<4;k++)dot(edge-18+10*Math.cos(k*Math.PI/2),rowY+10*Math.sin(k*Math.PI/2),1,'#87b0b4')
   if(screen){
@@ -292,88 +332,191 @@ function controlsBar(s,r,y,rowY){
  let a=(s.t/8-.25)*Math.PI*2,x=edge-18
  g.strokeStyle=gold;g.lineWidth=2;g.lineCap='round'
  line(x,rowY,x+8*Math.cos(a),rowY+8*Math.sin(a));dot(x,rowY,1.9,paper)
- if(pressed&&!pressed.modal){
+ if(pressed&&!pressed.modal&&pressed.b){
   let b=pressed.b
-  box(b.x,b.y,b.w-4,b.h-5,12,'#449fa738')
+  if(b.tool){
+   box(b.x,b.y-1,b.w-5,b.h-3,15,'#ffffff36')
+   let label=toolNames[b.id]+(b.count===undefined?'':'  '+b.count)
+   let py=y-r-36
+   box(b.x,py,94,30,15,deep)
+   text(label,b.x,py,13,accent(b.id))
+  }else box(b.x,b.y,b.w-4,b.h-5,12,'#449fa738')
  }
 }
-// A miniature of the breakwater for the pause and weekly panels.
-function harborHeader(w,y,title,dusk){
- let l=-w/2
- box(0,y,w,80,19,dusk?'#143755':'#16526b')
- box(0,y+21,w,38,0,dusk?'#143755':'#16526b')
- let x=l+42
- dot(x-2,y,22,dusk?'#ffdaa1':'#ffba56')
- if(dusk)dot(x+6,y-7,19,'#143755')
- g.lineJoin=g.lineCap='round';g.strokeStyle=paper;g.lineWidth=1.7
- for(let [a,b] of [[x-18,y-19],[x+21,y-12],[x+26,y-25]]){
-  g.beginPath();g.moveTo(a-4,b);g.quadraticCurveTo(a-1,b,a,b+2);g.quadraticCurveTo(a+1,b,a+4,b);g.stroke()
+const toolNames={pen:'公路',del:'拆除',pan:'移动',bridge:'桥梁',lamp:'红绿灯',ring:'环岛',link:'高架'}
+// Skyline and highway on the pause and supply cards.
+function cityHeader(w,y,title,dusk){
+ let x=-w/2+42,sky=dusk?'#25395b':'#16526b'
+ box(0,y,w,80,19,sky);box(0,y+21,w,38,0,sky)
+ dot(x,y-6,21,dusk?'#ffedbf':gold)
+ if(dusk)dot(x+7,y-12,17,sky)
+ for(let i=0;i<5;i++){
+  let h=[21,30,15,36,24][i],u=x-27+i*14
+  box(u,y+20-h/2,14,h,2,i%2?'#258789':'#103948')
+  for(let k=0;k<h-9;k+=7)box(u-2,y+15-k,4,3,.5,'#ffe4a1')
  }
- function wave(y,f,offset){
-  g.beginPath();g.moveTo(l,y)
-  for(let j=0;j<6;j++){
-   let x=l+j*w/6
-   g.quadraticCurveTo(x+w/12,y+(j%2?offset:-offset),x+w/6,y)
-  }
-  g.lineTo(-l,y+18);g.lineTo(l,y+18);g.closePath();g.fillStyle=f;g.fill()
- }
- wave(y+15,dusk?'#21638a':'#2789a0',10)
- box(x+5,y+22,58,11,6,deep)
- box(x+6,y+5,12,25,2,'#fff3ce')
- box(x+6,y+4,12,6,0,'#f56147')
- box(x+6,y-7,16,4,2,deep)
- box(x+6,y-12,9,6,1,paper)
- box(x+6,y-12,5,5,1,'#ffb538')
- box(x+6,y-16,13,4,2,'#f65546')
- dot(x+6,y-18,3,'#f65546')
- wave(y+23,dusk?'#378da5':'#39b6b3',7)
- wave(y+30,paper,7)
+ box(0,y+21,w,11,0,'#2c777d')
+ for(let u=-w/2+10;u<w/2-5;u+=19)box(u,y+21,10,2,1,'#ffffff99')
+ box(0,y+34,w,15,0,paper)
  text(title,-37,y-5,title.length>9?16:18,paper)
+}
+// Sample the paused scene only on entry or after a window change.
+let frost=null,frostEpoch=-1
+const charcoal='#303338',frostWhite='#f3f4f4'
+function supplyMask(intro){
+ if(frostEpoch!==port.epoch){
+  frostEpoch=port.epoch
+  try{
+   let w=Math.max(1,Math.round(W/9)),h=Math.max(1,Math.round(H/9))
+   if(!frost)frost=port.makeSheet(w,h)
+   if(frost){
+    if(frost.width!==w)frost.width=w
+    if(frost.height!==h)frost.height=h
+    const ctx=frost.getContext('2d')
+    ctx.imageSmoothingEnabled=true
+    ctx.drawImage(canvas,0,0,canvas.width,canvas.height,0,0,w,h)
+   }
+  }catch(e){frost=null}
+ }
+ g.save()
+ if(frost){
+  try{
+   g.imageSmoothingEnabled=true
+   g.globalAlpha=intro
+   g.drawImage(frost,0,0,frost.width,frost.height,0,0,W,H)
+  }catch(e){frost=null}
+ }
+ g.globalAlpha=(frost ? .82 : .91)*(.68+.32*intro)
+ g.fillStyle='#eef0f2';g.fillRect(0,0,W,H)
+ g.restore()
+}
+
+const badgeScale=.82
+function supplyBadge(id,num,tiles){
+ const basic=id==='pen',u=basic?-6:31
+ function count(x,n){
+  dot(x,0,16,charcoal);dot(x,0,12.5,frostWhite);text(n,x,0,15,charcoal)
+ }
+ g.save();g.scale(badgeScale,badgeScale)
+ g.save();g.translate(u,0);g.rotate(Math.PI/4)
+ let side=basic?53:46
+ box(0,0,side,side,8,charcoal);g.restore()
+ icon('pen',u,0,basic?28:20,frostWhite,charcoal)
+ count(basic?28:64,tiles)
+ if(!basic){
+  const x=num>1?-23:-18
+  dot(x,0,36,frostWhite);dot(x,0,33,charcoal)
+  icon(id,x,0,25,frostWhite,charcoal)
+  if(num>1)count(x-32,num)
+ }
+ g.restore()
+}
+function drawSupplies(s){
+ if(offerAt===null){offerAt=s.now;frostEpoch=-1}
+ const age=Math.max(0,s.now-offerAt),intro=Math.min(1,age/220)
+ if(age<320)port.interaction++
+ const cx=(W+left-right)/2,cy=(H+top-bottom)/2+Math.min(20,Math.max(0,(H-top-bottom-440)/3))
+ const scale=Math.min(1.75,(W-left-right-18)/410,(H-top-bottom-12)/254)
+ const peek=pressed?.b?.peek,chosen=pressed?.b?.choice
+ if(!peek){
+  supplyMask(intro)
+  g.save();g.translate(cx,cy);g.scale(scale,scale)
+  g.fillStyle=charcoal;g.textAlign='left';g.textBaseline='middle'
+  g.font='bold 29px sans-serif';g.fillText('第 '+Math.floor(s.t/56)+' 周',-157,-89)
+  g.font='14px sans-serif';g.fillText('你想要为你的公路网选择哪一项升级？',-157,-53)
+  g.restore()
+ }
+ s.offers.forEach(([id,name,num,tiles],i)=>{
+  const x=cx+(i?90:-90)*scale,y=cy+47*scale
+  const active=chosen===i,u=1-(1-Math.max(0,Math.min(1,(age-i*55)/245)))**3
+  if(!peek){
+   g.save();g.translate(x,y+(1-u)*14*scale)
+   const size=scale*(.93+.07*u+(active?.055:0))
+   g.scale(size,size);g.globalAlpha=(.25+.75*u)*(chosen!=null&&!active?.32:1)
+   g.translate(0,-28);supplyBadge(id,num,tiles)
+   text(id==='lamp'?'信号灯':num?name:'公路扩建',0,49,17,charcoal)
+   g.font='14px sans-serif';g.fillText(tiles+' 个路砖',0,72)
+   g.restore()
+  }
+  hit(x,y,165*scale,134*scale,()=>{
+   if(!$('pick').open)return
+   delivery={id,tiles,x,y:y-28*scale,scale,num,at:s.now,tone:charcoal}
+   s.take(i);buttons=[]
+  },{choice:i})
+ })
+ let ex=W-right-26,ey=H-bottom-26
+ dot(ex,ey,21,peek?ink:paper)
+ g.save();g.lineWidth=2.3;g.strokeStyle=peek?paper:ink
+ g.beginPath();g.moveTo(ex-12,ey);g.quadraticCurveTo(ex,ey-16,ex+12,ey)
+ g.quadraticCurveTo(ex,ey+16,ex-12,ey);g.stroke()
+ dot(ex,ey,4,peek?paper:ink);g.restore()
+ hit(ex,ey,46,46,()=>{},{peek:true})
+
+}
+function deliverSupplies(s){
+ let u=Math.max(0,Math.min(1,(s.now-delivery.at)/420))
+ if(u===1||blocked()){delivery=null;return}
+ port.interaction++
+ let v=u*u*(3-2*u)
+ for(let id of delivery.id==='pen'?['pen']:[delivery.id,'pen']){
+  let dest=buttons.find(b=>b.id===id)
+  if(!dest)continue
+  let start=delivery.x+delivery.scale*badgeScale*(delivery.id==='pen'?-6:id==='pen'?31:delivery.num>1?-23:-18)
+  let x=start+(dest.x-start)*v,y=delivery.y+(dest.y-delivery.y)*v-44*Math.sin(u*Math.PI)
+  g.save();g.globalAlpha=Math.min(1,(1-u)*5)
+  dot(x,y,26-11*v,id==='pen'?ink:delivery.tone)
+  icon(id,x,y,21-9*v,paper,id==='pen'?ink:delivery.tone)
+  g.restore()
+ }
 }
 function paint(s){
  scene=s;buttons=[];g.save();g.setTransform(D,0,0,D,0,0)
  let rowY=Math.ceil(top+23)
- let r=Math.min(18,Math.floor(H*.05),Math.floor((W-left-right-20)/7*.34)),y=Math.floor(H-bottom-r-11)
+ let r=Math.min(18,Math.floor(H*.055),Math.floor((W-left-right-20)/7*.34)),y=Math.floor(H-bottom-r-15)
+ if($('pick').open){
+  routeCard=null;drawSupplies(s);g.restore();return
+ }
+ offerAt=null
  controlsBar(s,r,y,rowY)
- if(s.showHeat&&!$('guide').textContent){
-  let ly=y-r*1.7-21
-  box(W/2,ly,188,26,13,ink)
-  for(let i=0;i<3;i++){
-   let x=W/2+60*(i-1)
-   box(x-16,ly,11,7,3.5,s.trafficColors[i]);text(['畅通','缓行','拥堵'][i],x+7,ly,12,paper)
-  }
- }
+ if(delivery)deliverSupplies(s)
+ routeCard=null
  let note=$('guide').textContent
- if(note){
-  let ny=y-r*1.7-21
-  let avail=W-left-right-78,size=Math.min(12,Math.max(9,(avail-18)/note.length))
-  box(W/2,ny,Math.min(avail,24+note.length*size),26,13,'rgba(255,253,247,0.95)');text(note,W/2,ny,size)
+ if(note&&!pressed?.tool){
+  let ny=port.routeY>y-r-74?rowY+45:y-r-35,parts=note.split(' · '),title=parts.shift(),info=parts.join('  ·  ')
+  let width=0
+  for(let ch of info)width+=ch===' '?4:ch.charCodeAt(0)<128?8:12
+  let w=Math.min(W-left-right-90,Math.max(230,145+width))
+  routeCard={x:W/2,y:ny,w,h:36,fn:port.closeRoute}
+  panel(W/2,ny,w,34,16,true)
+  box(W/2-w/2+49,ny,90,26,12,port.routeOpen?'#a0ebcd':'#ffc6a1')
+  text(title,W/2-w/2+49,ny,12)
+  text(info,W/2+33,ny,Math.min(12,12*(w-125)/width),paper)
+  text('×',W/2+w/2-17,ny,18,paper)
  }
- if($('pick').open||$('menu').open||$('confirmNew').open){
+ if($('menu').open||$('confirmNew').open){
  buttons=[];g.fillStyle='rgba(9,37,54,0.45)';g.fillRect(0,0,W,H)
- let cx=W/2,cy=H/2,sc=Math.min(1,(W-18)/410,(H-12)/274)
+ let cx=(W+left-right)/2,cy=(H+top-bottom)/2,sc=Math.min(1,(W-left-right)/410,(H-top-bottom)/274)
+ let halfHeight=$('confirmNew').open?90:132
+ modalBounds={x:cx,y:cy,w:400*sc,h:halfHeight*2*sc}
  g.save();g.translate(cx,cy);g.scale(sc,sc)
  function action(x,y,w,h,label,fn,color){box(x,y+2,w,h,12,'#244c5327');box(x,y,w,h,12,color);text(label,x,y,14,color===ink?paper:ink);hit(cx+x*sc,cy+y*sc,w*sc,h*sc,fn)}
- if($('pick').open){
- panel(0,0,390,252,23)
- harborHeader(382,-82,$('week').textContent,s.marine)
- text('选择一组补给',107,-86,13,paper)
- s.offers.forEach(([id,name,num,tiles],i)=>{let x=i?90:-90
- box(x,34,166,138,17,'#153e4a20')
- box(x,31,166,138,17,i?'#cceee5':'#ffebc1')
- if(num)tool(id,x-25,0,20,num,false);tool('pen',x+(num?24:0),0,16,tiles,true)
- text(num?name+' × '+num:'水道补给',x,44,15);text('水道 +'+tiles,x,70)
- hit(cx+x*sc,cy+29*sc,166*sc,132*sc,()=>s.take(i))})
+ if($('confirmNew').open&&cityChoice){
+ panel(0,0,382,180,24);text('选择城市',0,-58,20)
+ text(s.started?'开启新局会结束当前进度':'地形固定 · 每局建筑位置随机',0,-28,13)
+ function city(n){if(s.started)s.retireSlot();storage.setItem('qingyu-road-city',n);boot()}
+ action(-88,13,161,39,'杭州 · 西湖',()=>city('hz'),'#c6e2cd')
+ action(88,13,161,39,'重庆 · 两江',()=>city('cq'),'#dbe4eb')
+ action(0,62,337,32,'返回',()=>{$('confirmNew').close();cityChoice=false},'#f0f2eb')
  }else if($('confirmNew').open){
- panel(0,0,382,180,24);text('换一张地图？',0,-52,19)
+ panel(0,0,382,180,24);text('重新开始？',0,-52,19)
  text('本局进度会清空，最佳成绩会保留。',0,-13,14)
- action(-88,43,161,41,'确认换图',()=>{if(s.started)s.retireSlot();boot()},'#ffe2e6')
+ action(-88,43,161,41,'开始新局',()=>{if(s.started)s.retireSlot();boot()},'#ffe2e6')
  action(88,43,161,41,'继续本局',()=>$('confirmNew').close(),'#cceee8')
  }else if(listening){
  let audio=port.sound
  panel(0,0,400,264,24)
  text('音乐与音效',-106,-104,17)
- action(19,-104,115,35,audio.musicDemo?'■ 停止试听':'▶ 水巷小径',()=>audio.previewMusic(),audio.musicDemo?'#c7eedc':'#dedafa')
+ action(19,-104,115,35,audio.musicDemo?'■ 停止试听':'▶ 林间小径',()=>audio.previewMusic(),audio.musicDemo?'#c7eedc':'#dedafa')
  action(134,-104,98,35,audio.muted?'开启声音':'全部静音',()=>audio.toggle(),'#d7efeb')
  function channel(key,label,y){
   let v=audio.levels[key]
@@ -381,8 +524,10 @@ function paint(s){
   action(-94,y,34,34,'−',()=>audio.setLevel(key,v-10),'#e1eeed')
   box(8,y,142,7,3.5,'#d7e3e4')
   if(v)box(-63+.71*v,y,1.42*v,7,3.5,'#167f82')
-  dot(-63+1.42*v,y,6,'#167f82')
-  hit(cx+8*sc,cy+y*sc,146*sc,32*sc,p=>audio.setLevel(key,((p.clientX-cx)/sc+63)/1.42))
+  let thumb=-63+1.42*v
+  dot(thumb,y,pressed?.b?.slider===key?11:9,'#147977')
+  dot(thumb,y,5,paper)
+  hit(cx+8*sc,cy+y*sc,154*sc,36*sc,(p,live)=>audio.setLevel(key,((p.clientX-cx)/sc+63)/1.42,live),{slider:key})
   action(105,y,34,34,'+',()=>audio.setLevel(key,v+10),'#e1eeed')
   text(v+'%',154,y,13)
  }
@@ -401,19 +546,29 @@ function paint(s){
  })
  action(0,101,337,36,'返回菜单',()=>{audio.hush();listening=false},'#d7efeb')
  }else{
- let resume=s.resumeCaption(),y=resume?0:22
- panel(0,0,400,264-y*2,23)
- harborHeader(392,-88+y,s.dead?$('title').textContent:s.mapTitle+' · 第 '+(1+Math.floor(s.t/56))+' 周',s.marine)
- box(0,-32+y,1,22,0,'#ccded7')
- text(s.score+' 单送达',-86,-32+y,17)
- text('最佳 '+s.bestScore,86,-32+y,17)
- text(s.phaseLabel(),0,-2+y,13,'#537580')
- action(-88,42+y,161,41,'随机新局',reroll,'#d9ece5')
- action(88,42+y,161,41,s.dead?'查看水网':'继续建设',()=>$('menu').close(),gold)
- if(resume)action(0,91,337,36,resume,s.resumeLast,ink)
- action(133,-93+y,100,32,'音乐与音效',()=>{port.sound.hush();listening=true},'#d7efeb')
+ let resume=s.resumeCaption()
+ panel(0,0,400,264,23)
+ cityHeader(392,-88,s.dead?$('title').textContent:(s.marine?'重庆':'杭州')+' · 第 '+(1+Math.floor(s.t/56))+' 周',s.marine)
+ const stats=[['送达订单',s.score],['最佳成绩',s.bestScore],['剩余公路',s.limit-s.R.size]]
+ stats.forEach(([label,value],i)=>{
+  let x=116*(i-1)
+  box(x,-19,108,55,13,i===0?'#d8f2e9':'#edf0e3')
+  text(value,x,-28,20,i===0?'#087370':ink)
+  text(label,x,-6,12,'#50717a')
+ })
+ text(s.phaseLabel(),0,resume?24:35,13,'#537580')
+ let y=resume?60:81
+ action(-88,y,161,40,'随机新局',reroll,s.dead?gold:'#d9ece5')
+ action(88,y,161,40,s.dead?'查看路网':'继续建设',()=>$('menu').close(),s.dead?'#d9ece5':gold)
+ if(resume)action(0,103,337,34,resume,s.resumeLast,ink)
+ action(133,-93,100,34,'音乐与音效',()=>{port.sound.hush();listening=true},'#d7efeb')
  }
- g.restore()}
+ g.restore()
+ if(pressed?.modal&&pressed.b&&!pressed.b.slider){
+  let b=pressed.b
+  box(b.x,b.y,b.w,b.h,12,'#0c485525')
+ }
+ }
  g.restore()
 }
 function touch(p,type){return {clientX:p.clientX==null?p.x:p.clientX,clientY:p.clientY==null?p.y:p.clientY,pointerId:p.identifier,isPrimary:true,button:0,type}}
@@ -423,8 +578,17 @@ function pair(ts){
   distance:Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
 }
 const blocked=()=>$('confirmNew').open||$('menu').open||$('pick').open
-let pressed=null
+let pressed=null,modalBounds=null,routeCard=null
+function inside(p,b,pad=0){
+ return Math.abs(p.clientX-b.x)<=b.w/2+pad&&Math.abs(p.clientY-b.y)<=b.h/2+pad
+}
+function dismissPanel(){
+ if(listening){port.sound.hush();listening=false}
+ else if($('confirmNew').open)$('confirmNew').close()
+ else if(!scene.dead)$('menu').close()
+}
 function cancel(){
+ if(pressed?.b?.slider)port.sound.setLevel(pressed.b.slider,pressed.initial)
  port.interaction++;port.onpointercancel();port.onpointerleave()
  pressed=null;contact=null;dirty=false;pinch=null
 }
@@ -435,9 +599,17 @@ wx.onTouchStart(e=>{
  if(ts.length>1){cancel();if(!blocked()&&!scene.dead)pinch=pair(ts);return}
  if(!ts.length)return
  let p=touch(ts[0],'pointerdown')
- let b=buttons.find(b=>Math.abs(p.clientX-b.x)<=b.w/2&&Math.abs(p.clientY-b.y)<=b.h/2)
+ let b=buttons.find(b=>inside(p,b))
+ if(!blocked()&&routeCard&&inside(p,routeCard))b=routeCard
  // A button only fires on release. A second finger can still begin navigation.
- if(b){pressed={b,p,modal:blocked()};return}
+ if(b){
+  pressed={b,p,tool:b.tool,modal:blocked()}
+  if(b.slider){pressed.initial=port.sound.levels[b.slider];b.fn(p,true)}
+  return
+ }
+ if(blocked()&&!$('pick').open&&modalBounds&&!inside(p,modalBounds)){
+  pressed={p,modal:true,outside:true};return
+ }
  if(blocked()||scene.dead)return
  contact=p;dirty=false
 })
@@ -450,14 +622,24 @@ wx.onTouchMove(e=>{
  }
  if(pressed&&e.touches.length){
   let p=touch(e.touches[0]),b=pressed.b
-  if(Math.abs(p.clientX-b.x)>b.w/2+8||Math.abs(p.clientY-b.y)>b.h/2+8)pressed=null
+  if(pressed.b?.peek)return
+  if(pressed.b?.choice!=null){
+   let next=buttons.find(item=>item.choice!=null&&inside(p,item))
+   if(next)pressed.b=next
+   else if(Math.abs(p.clientY-b.y)>b.h/2+8)pressed=null
+   return
+  }
+  if(pressed.tool){pressed.p=p;pressed.b=buttons.find(item=>item.tool&&inside(p,item))}
+  else if(pressed.outside){if(inside(p,modalBounds))pressed=null}
+  else if(b.slider){pressed.p=p;b.fn(p,true)}
+  else if(!inside(p,b,8))pressed=null
   return
  }
  if(!contact||!e.touches.length||blocked())return
  let p=touch(e.touches[0],'pointermove')
  if(!dirty){
   if(Math.hypot(p.clientX-contact.clientX,p.clientY-contact.clientY)<5)return
-  port.onpointerdown(contact);dirty=true
+  port.closeRoute();port.onpointerdown(contact);dirty=true
  }
  port.onpointermove(p)
 })
@@ -466,9 +648,12 @@ wx.onTouchEnd(e=>{
  let pt=e.changedTouches&&e.changedTouches[0]
  if(pinch){pinch=e.touches.length>1?pair(e.touches):null;return}
  if(pressed){
-  let {b,p,modal}=pressed;pressed=null
+  let {b,p,modal,outside,tool}=pressed;pressed=null
   let end=pt?touch(pt):p
-  if(blocked()===modal&&Math.abs(end.clientX-b.x)<=b.w/2+5&&Math.abs(end.clientY-b.y)<=b.h/2+5)b.fn(end)
+  if(blocked()!==modal)return
+  if(outside){if(!inside(end,modalBounds)&&Math.hypot(end.clientX-p.clientX,end.clientY-p.clientY)<10)dismissPanel()}
+  else if(tool){let target=buttons.find(item=>item.tool&&inside(end,item));if(target)target.fn(end)}
+  else if(b.slider||inside(end,b,5))b.fn(end)
   return
  }
  if(!contact)return
@@ -476,6 +661,7 @@ wx.onTouchEnd(e=>{
  let end=pt?touch(pt,'pointerup'):contact
  let tap=!dirty&&Math.hypot(end.clientX-contact.clientX,end.clientY-contact.clientY)<5
  if(!tap||!port.inspectTap(contact)){
+  if(!tap)port.closeRoute()
   if(!dirty)port.onpointerdown(contact)
   port.onpointerup(tap?contact:end)
  }

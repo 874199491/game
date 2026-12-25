@@ -10,7 +10,7 @@ function play(steps,reverse,aim){
  c.onpointerdown(finger('pointerdown',0))
  for(let i=1;i<steps;i++)c.onpointermove(finger('pointermove',i/steps))
  c.onpointerup(finger('pointerup',1))
- return [!!path(H[0],D[0]),bridges,R.size,tipText,[...R].sort((a,b)=>a-b).join(',')]
+ return [!!path(H[0],D[0]),bridges,R.size,H[0],[...R].sort((a,b)=>a-b).join(',')]
 }
 let math=Object.create(Math),mod={},seed
 math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)

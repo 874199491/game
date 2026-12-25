@@ -39,15 +39,16 @@ function edits(){
   }
   assert.equal(prevented,2)
  }
- stroke(72,75);let layout=captureBuild();assert.equal(R.size,4)
- stroke(73,74,2);assert.equal(R.size,2);undoBuild();assert.deepEqual(captureBuild(),layout)
- stroke(73,96);assert.equal(degree(73),3)
+ // Leave a cell of clearance around the roundabout, away from garage 49.
+ stroke(118,121);let layout=captureBuild();assert.equal(R.size,4)
+ stroke(119,120,2);assert.equal(R.size,2);undoBuild();assert.deepEqual(captureBuild(),layout)
+ stroke(119,142);assert.equal(degree(119),3)
  rings=signals=passes=1
- $('lamp').onclick();stroke(73);assert(lights.has(73))
- $('ring').onclick();stroke(73);assert(circles.has(73)&&!lights.has(73))
- undoBuild();assert(lights.has(73)&&!circles.has(73))
+ $('lamp').onclick();stroke(119);assert(lights.has(119))
+ $('ring').onclick();stroke(119);assert(circles.has(119)&&!lights.has(119))
+ undoBuild();assert(lights.has(119)&&!circles.has(119))
  undoBuild();assert(!lights.size)
- $('link').onclick();stroke(72,75);assert.equal(links.length,1)
+ $('link').onclick();stroke(118,121);assert.equal(links.length,1)
  undoBuild();assert.equal(links.length,0)
  undoBuild();undoBuild();assert(!canUndo()&&!R.size)
  stroke(H[0],D[0]);simulate(.1);assert.equal(cars.length,1)
@@ -64,10 +65,11 @@ function edits(){
  assert.equal(builds.length,12)
 }
 function planning(){
- assert.equal(demand(0).phase,'启航期');assert.equal(demand(112).phase,'扩建期')
+ assert.equal(demand(0).phase,typeof document==='undefined'?'起步期':'启航期');assert.equal(demand(112).phase,'扩建期')
  assert.equal(demand(280).phase,'高峰期');assert.equal(demand(600).interval,3.2)
  for(let i=1;i<600;i++)assert(demand(i-1).interval>=demand(i).interval)
- $('heat').onclick();assert(showHeat);$('heat').onclick();assert(!showHeat)
+ if(typeof document==='undefined')assert.equal($('heat').onclick,undefined)
+ else{$('heat').onclick();assert(showHeat);$('heat').onclick();assert(!showHeat)}
  D[0]=54;gates[0]=53
  function line(...p){for(let i=0;i<p.length;i++)tile(p[i],p[i-1],true)}
  line(49,50,51,52,53,54);line(50,74,52)
@@ -89,3 +91,21 @@ function planning(){
 }
 for(let wx of [false,true])for(let test of [edits,planning])boot(wx,{getItem(){},setItem(){}},test,'normal')
 console.log('PASS | two cores: directed heat, cooling, alternative route, urgent dispatch, demand, gesture undo, stock and occupied route')
+
+function removal(){
+ const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},quadraticCurveTo(){}}
+ Object.assign(g,ctx)
+ for(let i=118;i<=121;i++)tile(i,i===118?null:i-1,true)
+ mode(true);tile(119);tile(120)
+ assert.deepEqual(new Set(retracting.get(120).arms),new Set([119,121]))
+ assert(retracting.get(120).at>=retracting.get(119).at)
+ mode(false);tile(119,118,true)
+ assert(!retracting.has(119))
+ let link=[118,121];link.curve=[0,-40];retreatLink(link)
+ paintRoadEdits()
+ assert.equal(retiringLinks.size,1)
+ for(let jobs of [retiringLinks,retracting])for(let job of jobs.values())job.at-=1000
+ paintRoadEdits()
+ assert(!retracting.size&&!retiringLinks.size&&R.has(119))
+}
+boot(true,{getItem(){},setItem(){}},removal,'normal')
