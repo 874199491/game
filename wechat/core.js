@@ -1,7 +1,7 @@
 // 青屿城 · 微信版随机路网与车辆调度。
 module.exports=function(c,g,$,localStorage,Trace,rounded,modeName,paintHUD){
 
-const C=['#3286e4','#f15350','#fa9d1c','#aa5dd5','#1c9e6b','#5862aa'],R=new Set(),H=[],D=[],hc=[0],dc=[0],Q=[1],alarm=[0],due=[13.2],born=new Map(),cars=[],X=i=>i%23*60+30,Y=i=>Math.floor(i/23)*60+30
+const C=['#3286e4','#f15350','#fa9d1c','#aa5dd5','#1c9e6b','#5862aa'],R=new Set(),H=[],D=[],hc=[0],dc=[0],Q=[1],alarm=[0],due=[13.2],born=new Map(),cars=[],X=i=>i%cols*60+30,Y=i=>Math.floor(i/cols)*60+30
 // Adaptive score. All three stems share the same transport and loop length.
 function musicPlayer(out){
  let engine=null,loading=false,ready=false,desired=[0,0,0]
@@ -186,7 +186,7 @@ const sound=c.sound||(c.sound=soundDesk(c.speaker,soundStorage))
 $('sound').onclick=()=>sound.toggle()
 const mapTitle='青屿城',recordKey='qingyu-road-best',lastKey='qingyu-road-last'
 const riverCells=new Set(),wet=i=>riverCells.has(i),gates=[]
-const atCell=(x,y)=>y*23+x
+const atCell=(x,y)=>y*cols+x
 let runs=[],treeSeed=0
 const lotWings=new Map(),compactLots=new Map(),shortWings=new Set()
 // Each city owns a fixed chart; both rendering and bridge costs use its cells.
@@ -194,25 +194,33 @@ function chartWater(){
  const chart=marine
   ? [[[8,-50],[8,3],[9,4],[9,6],[10,7],[10,64]],[[65,5],[16,5],[13,8],[11,8],[10,7]]]
   : [[[8,-50],[8,3],[9,4],[9,6],[10,7],[10,10],[8,12],[8,64]],[[9,6],[14,6],[16,8],[19,8],[23,4],[65,4]]]
+ if(wide){
+  chart.splice(0,chart.length,
+   [[20,-12],[20,9],[21,10],[21,12],[22,13],[22,16],[20,18],[20,35]],
+   [[21,12],[26,12],[28,14],[31,14],[35,10],[52,10]],
+   [[-12,16],[5,16],[8,13],[8,10]],[[30,-10],[30,3],[33,6],[33,12]])
+  // Parallel strokes share the same shoreline and collision raster.
+  for(const [y,x,end] of [[6,6,8],[7,5,9],[8,4,10],[9,4,10],[10,4,10],[11,5,9],[12,6,8]])chart.push([[x,y],[end,y]])
+ }
  runs=chart.map(run=>run.map(p=>p.slice()))
  riverCells.clear()
  for(const run of runs)for(let k=1;k<run.length;k++){
   const [a,b]=run[k-1],[x,y]=run[k],n=Math.max(Math.abs(x-a),Math.abs(y-b))
   for(let j=0;j<=n;j++){
    const u=Math.round(a+(x-a)*j/n),v=Math.round(b+(y-b)*j/n)
-   if(u>=0&&u<23&&v>=0&&v<14)riverCells.add(atCell(u,v))
+   if(u>=0&&u<cols&&v>=0&&v<rows)riverCells.add(atCell(u,v))
   }
  }
  treeSeed=marine?52117:36173
 }
 // Two full dry tiles in every direction, including diagonal banks.
 function inlandHome(i){
- const x=i%23,y=Math.floor(i/23)
+ const x=i%cols,y=Math.floor(i/cols)
  // The west shore lies outside the grid. Reserve its two bordering columns
  // in both palettes so switching cities never puts a new garage on the lake.
  if(x<2)return false
- for(let row=Math.max(0,y-2);row<=Math.min(13,y+2);row++)
-  for(let col=x-2;col<=Math.min(22,x+2);col++)
+ for(let row=Math.max(0,y-2);row<=Math.min(rows-1,y+2);row++)
+  for(let col=x-2;col<=Math.min(cols-1,x+2);col++)
    if(wet(atCell(col,row)))return false
  return true
 }
@@ -223,7 +231,7 @@ function newHarbor(){
  last=last||{}
  const cross=Math.random()<.35
  const lots=[]
- for(let y=1;y<=7;y++)for(let x=1;x<=13;x++)lots.push(atCell(x,y))
+ for(let y=1;y<=7;y++)for(let x=1;x<=13;x++)lots.push(atCell(x+(wide?12:0),y+(wide?6:0)))
  function shuffled(){
   let a=lots.filter(i=>!wet(i))
   for(let k=a.length-1;k>0;k--){
@@ -233,7 +241,7 @@ function newHarbor(){
  }
  // Match a single pointer stroke from the garage to the lot entrance.
  function locksOnLine(h,g,avoid=-1){
-  let x=h%23,y=Math.floor(h/23),dx=g%23-x,dy=Math.floor(g/23)-y
+  let x=h%cols,y=Math.floor(h/cols),dx=g%cols-x,dy=Math.floor(g/cols)-y
   let count=Math.max(Math.abs(dx),Math.abs(dy)),prev=h,cost=0
   for(let k=1;k<=count;k++){
    let v=atCell(Math.round(x+dx*k/count),Math.round(y+dy*k/count))
@@ -251,8 +259,8 @@ function newHarbor(){
    if(h===last.h||h===last.d)continue
    for(let d of depots){
     if(d===last.d||d===last.h||gap2(h,d)<36||gap2(h,d)>100)continue
-    let dx=h%23-d%23,dy=Math.floor(h/23)-Math.floor(d/23)
-    let g=d+(Math.abs(dx)>=Math.abs(dy)?Math.sign(dx):23*Math.sign(dy))
+    let dx=h%cols-d%cols,dy=Math.floor(h/cols)-Math.floor(d/cols)
+    let g=d+(Math.abs(dx)>=Math.abs(dy)?Math.sign(dx):cols*Math.sign(dy))
     if(wet(g)||near(g).some(wet)||!near(h).some(v=>!wet(v)&&!cutsBank(h,v)))continue
     if(!wingFree(d,g,h)||!fitsLot(d,g))continue
     let wing=wingOf(d,g),cost=locksOnLine(h,g,wing)
@@ -283,6 +291,11 @@ function riverPath(stream,points){
 function drawRiver(){
  let stream=new Trace()
  for(let run of runs)riverPath(stream,run)
+ // Join the lake's parallel strips so there are no lines across open water.
+ if(wide)for(let x=4;x<=10;x++){
+  const inset=Math.max(0,Math.abs(x-7)-1)
+  stream.moveTo(x,6+inset);stream.lineTo(x,12-inset)
+ }
  g.save();g.translate(30,30);g.scale(60,60)
  for(let [w,f] of (marine
   ?[[72,'#344256'],[67,'#829295'],[60,'#27506a'],[53,'#285876']]
@@ -301,6 +314,7 @@ const border=()=>cuttingRoad()?'#dae5e5':marine?'#1f2e40':'#83a99e'
 function hint(){}
 function viewport(){
 let w=c.clientWidth,h=c.clientHeight,pad=Math.max(c.uiTop||0,Math.min(54,h*.14)),bottom=Math.max(c.uiBottom||0,Math.min(75,h*.18)),s=Math.min((w-2*c.margin)/1380,(h-pad-bottom)/840)
+if(wide)return {w,h,s,x:w/2-cols*30*base*s,y:pad+(h-bottom-pad)/2-rows*30*base*s}
 // Centre the whole number of buildable rows and columns, easing between stages.
 let span=(count,scale)=>60*Math.floor((count/scale+4)/60)*scale
 let adjust=size=>{
@@ -311,7 +325,16 @@ return span(size,a)*(1-u)+span(size,b)*u}
 return {w,h,s,x:(w-adjust(1380)*s)/2,y:pad+(h-bottom-pad-adjust(840)*s)/2}
 }
 let bridges=0,passes=0,links=[],start=null,high=false
-const neighbors=Array.from({length:322},(_,i)=>[i-1,i+1,i-23,i+23,i-24,i+24,i-22,i+22].filter(v=>v>=0&&v<322&&Math.abs(X(i)-X(v))<=60))
+// Saved games retain their original row width and packed road keys.
+const wideCols=39,wideRows=21,maxCells=wideCols*wideRows
+let wide,cols,rows,cells,stride,neighbors
+function configureGrid(expanded){
+ wide=expanded
+ cols=wide?wideCols:23;rows=wide?wideRows:14;cells=cols*rows;stride=wide?1024:512
+ const offsets=[-1,1,-cols,cols,-cols-1,cols+1,-cols+1,cols-1]
+ neighbors=Array.from({length:cells},(_,i)=>offsets.map(k=>i+k).filter(v=>v>=0&&v<cells&&Math.abs(X(i)-X(v))<=60))
+}
+configureGrid(!marine)
 const near=i=>neighbors[i]
 function water(){let count=0;for(let i of R)if(wet(i))count++;return count}
 function express(a,b){
@@ -324,13 +347,13 @@ function express(a,b){
 // Minimum new bridge cells between two banks, using the same grid as the drawing tool.
 function cutsBank(i,j){
 if(wet(i)||wet(j)||Math.abs(X(i)-X(j))!==60||Math.abs(Y(i)-Y(j))!==60)return false
-return wet(i-i%23+j%23)&&wet(j-j%23+i%23)}
-function bridgeCosts(h){
-let cost=Array(322).fill(Infinity),queue=[h];cost[h]=0
+return wet(i-i%cols+j%cols)&&wet(j-j%cols+i%cols)}
+function bridgeCosts(h,site=-1,wing=-1){
+let cost=Array(cells).fill(Infinity),queue=[h];cost[h]=0
 while(queue.length){
 let u=queue.shift()
 for(let v of near(u)){
-if(!unlocked(v)||cutsBank(u,v)||D.includes(v)||gates.includes(v)||wingReserved(v)||H.includes(v)&&v!==h)continue
+if(v===site||v===wing||!unlocked(v)||cutsBank(u,v)||D.includes(v)||gates.includes(v)||wingReserved(v)||H.includes(v)&&v!==h)continue
 let d=cost[u]+(wet(v)&&!R.has(v)?1:0)
 if(d<cost[v]){cost[v]=d;queue.push(v)}
 }}
@@ -359,7 +382,7 @@ refreshTools();$('pick').close();sound.cue('claim');saveProgress(true);hint((num
 }
 $('pick').oncancel=e=>e.preventDefault()
 let n=1,t=0,score=0,limit=20,stop=false,speed=1,erase=false,last=null,dead=false,clock=0
-const edge=(a,b)=>Math.min(a,b)*512+Math.max(a,b),roads=new Set(),pending=new Set(),lights=new Set(),locks=new Map()
+const edge=(a,b)=>Math.min(a,b)*stride+Math.max(a,b),roads=new Set(),pending=new Set(),lights=new Set(),locks=new Map()
 let started=false
 const openNode=i=>R.has(i)||H.includes(i)||D.includes(i)
 function remove(i,animate=false){
@@ -374,11 +397,11 @@ for(let v of near(i))roads.delete(edge(i,v))
 links=links.filter(l=>{if(!l.includes(i))return true;if(animate)retreatLink(l);return false})}
 function knots(u,v,rate){return rate>100?185:86}
 // Reuse routing buffers and reconstruct the winning route only.
-const distTo=new Float64Array(322),via=new Int16Array(322),laneLoad=new Map()
+const distTo=new Float64Array(maxCells),via=new Int16Array(maxCells),laneLoad=new Map()
 // Only roads are transit nodes. Buildings are endpoints, not shortcuts.
 let draining=null
 let revision=0,charted=-1,selected=null,inspection=null,reviewAt=0
-const region=new Int16Array(322)
+const region=new Int16Array(maxCells)
 function chartNetwork(){
  if(charted===revision)return
  region.fill(0)
@@ -407,7 +430,7 @@ function servedBy(j){
 }
 // Sample directed reaches in simulation time. Stopped cars count more
 // than moving traffic. Moored cars and the return lane are independent.
-const flow=new Map(),direction=(u,v)=>u*512+v
+const flow=new Map(),direction=(u,v)=>u*stride+v
 let flowClock=0
 function sampleFlow(dt){
  flowClock+=dt
@@ -424,7 +447,7 @@ function sampleFlow(dt){
   x.delay+=Math.max(0,Math.min(1,((k.still||0)-.2)/2.4))
  }
  for(let [code,x] of flow){
-  let u=Math.floor(code/512),v=code%512
+  let u=Math.floor(code/stride),v=code%stride
   let length=Math.max(1,Math.hypot(X(u)-X(v),Y(u)-Y(v))/60)
   let target=Math.min(1,x.count*.16/length+.95*x.delay)
   x.level+=(target-x.level)*(1-Math.exp(-elapsed/(target>x.level ? .66 : 2.4)))
@@ -440,12 +463,20 @@ function severity(u,v){
  return x>=.65?2:x>=.29?1:0
 }
 function demand(now){
- // Eight weeks to full pressure, with no abrupt surge at the weekly choice.
- let w=now/56,interval=w<2?8-.65*w:w<5?6.7-.6*(w-2):Math.max(3.2,4.9-.55*(w-5))
+ // Spread peak demand over five weeks while late depots are opening.
+ let w=now/56,interval=w<2?8-.65*w:w<5?6.7-.6*(w-2):Math.max(3.2,4.9-.34*(w-5))
  return {phase:w<2?'起步期':w<5?'扩建期':'高峰期',interval,station:w<2?43:w<5?36:31,home:w<2?18:w<5?15:12}
 }
 const LEVEL_ONE_ORDER_SCALE=1.65
-function orderGap(j){return demand(t).interval*(large.has(j)?.8:LEVEL_ONE_ORDER_SCALE)}
+function orderGap(j){
+ const interval=demand(t).interval
+ if(!large.has(j))return interval*LEVEL_ONE_ORDER_SCALE
+ // Gradually ease upgraded sites when several districts share the roads.
+ const load=Math.max(0,Math.min(1,(n-6)/6))*Math.max(0,Math.min(1,(t/56-4)/4))
+ // Use completed jobs so a struggling depot never accelerates just by waiting.
+ const ramp=Math.max(0,Math.min(1,(served[j]-12)/8))
+ return interval*(1.25+(.8+.12*load-1.25)*ramp)
+}
 function phaseLabel(){let d=demand(t);return d.phase+' · 普通仓每 '+(d.interval*LEVEL_ONE_ORDER_SCALE).toFixed(1)+' 秒一单'}
 // Both routing and admission use the same clock. The end of each phase
 // leaves 0.3 game seconds for a car that has already crossed the line.
@@ -553,7 +584,7 @@ function siteForLot(i){
 }
 // A vertical forecourt has a left/right entrance and its building is north;
 // a horizontal forecourt has an upper/lower entrance and its building is east.
-const wingOf=(d,g)=>Y(d)===Y(g)?d-23:d+1
+const wingOf=(d,g)=>Y(d)===Y(g)?d-cols:d+1
 function wingOwner(i){
  for(let [d,record] of lotWings){
   const j=D.indexOf(d)
@@ -576,7 +607,7 @@ function lotsConflict(a,b,gap=12){
 }
 function fitsLot(d,gate){
  const bounds=lotBounds(d,gate),[l,t,r,b]=bounds[0]
- if(l<0||t<0||r>1380/base||b>840/base)return false
+ if(!inDistrict(l,t,r,b))return false
  return D.every((other,j)=>!lotsConflict(bounds,lotBounds(other,gates[j],shortWings.has(other))))
 }
 function restoreLotSpacing(){
@@ -597,8 +628,11 @@ function wingFree(d,g,h=-1){
 }
 function reserveWing(d,g){lotWings.set(d,{gate:g,wing:wingOf(d,g)})}
 function compactLot(j){return compactLots.get(D[j])===gates[j]}
-function gateFor(i,h){
-return [i-1,i+1,i-23,i+23].filter(v=>v>=0&&v<322&&Math.abs(X(i)-X(v))<=60&&unlocked(v)&&!wet(v)&&!H.includes(v)&&!D.includes(v)&&!gates.includes(v)&&!wingReserved(v)&&wingFree(i,v,h)&&fitsLot(i,v)&&!circles.has(v)&&!pending.has(v)&&siteForLot(v)&&gap2(v,h)>=9&&H.every(u=>gap2(v,u)>=9)).sort((a,b)=>Math.hypot(X(a)-X(h),Y(a)-Y(h))-Math.hypot(X(b)-X(h),Y(b)-Y(h)))[0]}
+function possibleGates(i,h,minGap=9){
+const options=[i-1,i+1,i-cols,i+cols].filter(v=>v>=0&&v<cells&&Math.abs(X(i)-X(v))<=60&&unlocked(v)&&!wet(v)&&!H.includes(v)&&!D.includes(v)&&!gates.includes(v)&&!wingReserved(v)&&wingFree(i,v,h)&&fitsLot(i,v)&&!circles.has(v)&&!pending.has(v)&&siteForLot(v)&&(h==null||gap2(v,h)>=minGap)&&H.every(u=>gap2(v,u)>=minGap))
+return h==null?options:options.sort((a,b)=>gap2(a,h)-gap2(b,h))
+}
+function gateFor(i,h){return possibleGates(i,h)[0]}
 function heading(j){return Math.atan2(Y(D[j])-Y(gates[j]),X(D[j])-X(gates[j]))}
 const outlet=h=>near(h).find(v=>roads.has(edge(h,v)))
 let ringMode=false,handle=null,waitingCircle=null
@@ -616,7 +650,7 @@ function scenery(i){return !wet(i)&&((i*73+treeSeed)%101<10||((i+treeSeed)*37)%1
 function tile(i,prev,quiet=false){
 mapRevision++
 revision++
-if(i<0||i>=322||!unlocked(i))return false
+if(i<0||i>=cells||!unlocked(i))return false
 if(erase||rightDrag){
 if(!R.has(i)||pending.has(i))return
 if(cars.some(k=>k.p.includes(i)))pending.add(i);else remove(i,!quiet)
@@ -629,7 +663,7 @@ if(!canJoin(i,prev))return false
 if(cutsBank(i,prev)){hint('沿水面格修路并设置桥梁',i);return false}
 if(D.includes(i)&&gates[D.indexOf(i)]!==prev||D.includes(prev)&&gates[D.indexOf(prev)]!==i){hint('从仓库前的停车场入口接入',D.includes(i)?gates[D.indexOf(i)]:gates[D.indexOf(prev)]);return false}
 if(H.includes(prev)&&H.includes(i))return false
-if(Math.abs(i-prev)!==1&&Math.abs(i-prev)!==23&&roads.has(edge(prev-prev%23+i%23,i-i%23+prev%23))){hint('公路交叉需要共用一个交汇点',i);return false}
+if(Math.abs(i-prev)!==1&&Math.abs(i-prev)!==cols&&roads.has(edge(prev-prev%cols+i%cols,i-i%cols+prev%cols))){hint('公路交叉需要共用一个交汇点',i);return false}
 }
 let changed=!openNode(i)||pending.has(i)
 if(!H.includes(i)&&!D.includes(i)&&R.size<limit&&(!wet(i)||water()<bridges)){if(!R.has(i)&&scenery(i)&&!cleared.has(i)){cleared.add(i);clearing.set(i,Date.now())}R.add(i)}
@@ -653,9 +687,14 @@ if(changed&&!quiet){
  }
 }
 }
-let base=1.55,z=1.55,ox=0,oy=0,drag=null,panning=false,hover=-1
+let base=wide?23/15:1.55,z=base,ox=0,oy=0,drag=null,panning=false,hover=-1
 function clamp(){
 let margin=72
+if(wide){
+ const x=cols*30*(base-z),y=rows*30*(base-z)
+ ox=Math.max(x-690*(z/base-1)-margin,Math.min(x+690*(z/base-1)+margin,ox))
+ oy=Math.max(y-420*(z/base-1)-margin,Math.min(y+420*(z/base-1)+margin,oy));return
+}
 ox=Math.max(1380*(1-z/base)-margin,Math.min(margin,ox))
 oy=Math.max(840*(1-z/base)-margin,Math.min(margin,oy))}
 let camera=null
@@ -671,12 +710,38 @@ else if(a.home){ox=a.px*(1-u);oy=a.py*(1-u);z=v}
 else{ox=a.x-(a.x-ox)*v/z;oy=a.y-(a.y-oy)*v/z;z=v;clamp()}
 $('scale').textContent=Math.round(z/base*100)+'%'
 if(u===1)camera=null}
-function unlocked(i){return X(i)+26<=1380/base&&Y(i)+26<=840/base}
+function districtBounds(){
+ if(!wide)return [0,0,1380/base,840/base]
+ const k=Math.min(6,Math.floor(t/56))
+ return [(12-2*k)*60,(6-k)*60,(27+2*k)*60,(15+k)*60]
+}
+function inDistrict(l,top,r,b){
+ const [x,y,endX,endY]=districtBounds()
+ return l>=x&&top>=y&&r<=endX&&b<=endY
+}
+function unlocked(i){
+ if(wide){
+  const k=Math.min(6,Math.floor(t/56))
+  return Math.abs(i%cols-19)<=7+2*k&&Math.abs(Math.floor(i/cols)-10)<=4+k
+ }
+ return X(i)+26<=1380/base&&Y(i)+26<=840/base}
+let expandForSpace=false
 function expand(){
 if(last!==null||drag||handle)return
+if(wide){
+ const stage=Math.min(6,Math.floor(t/56))
+ const scale=k=>Math.min(23/(15+4*k),14/(9+2*k))
+ const u=stage===6?0:ease(Math.max(0,1-(56-t%56)/1.6))
+ const next=scale(stage)+(scale(stage+1)-scale(stage))*u
+ if(next<base){
+  const ratio=next/base
+  base=next;z*=ratio;ox*=ratio;oy*=ratio;clamp()
+ }
+ return
+}
 // Dense river maps unlock two outer columns and one row before the seventh port.
 let scales=[1.55,1.39,1.235,1.125,1.04],stage=Math.min(3,n-1)
-let u=stage===3&&n!==6?0:ease(Math.max(0,Math.min(1,1-(nextStation-t)/1.6)))
+let u=stage===3&&n!==6&&!expandForSpace?0:ease(Math.max(0,Math.min(1,1-(nextStation-t)/1.6)))
 let next=n>=7?1.04:scales[stage]+((scales[stage+1]??1)-scales[stage])*u
 if(next>=base)return
 let ratio=next/base
@@ -697,7 +762,7 @@ c.closeRoute=()=>{selected=null;inspection=null}
 c.inspectTap=e=>{
  if(dead||panning||erase||ringMode||signal||high||$('bridge').className==='on'||grab(e))return false
  let [x,y]=cell(e)
- if(x<0||x>=23||y<0||y>=14)return false
+ if(x<0||x>=cols||y<0||y>=rows)return false
  let i=atCell(x,y),owner=wingOwner(i)
  if(owner>=0)i=D[owner]
  let gate=gates.indexOf(i)
@@ -726,8 +791,8 @@ c.aimTool=(id,e)=>{
  const installed=ring?circles:lights,stock=(ring?rings:signals)-installed.size
  const cx=Math.floor(x/60),cy=Math.floor(y/60)
  let best=null,radius=Math.max(43,Math.min(51,19/scale))
- for(let a=Math.max(0,cx-1);a<=Math.min(22,cx+1);a++)
- for(let b=Math.max(0,cy-1);b<=Math.min(13,cy+1);b++){
+ for(let a=Math.max(0,cx-1);a<=Math.min(cols-1,cx+1);a++)
+ for(let b=Math.max(0,cy-1);b<=Math.min(rows-1,cy+1);b++){
   const i=atCell(a,b),d=Math.hypot(x-X(i),y-Y(i))
   if(d>radius||!R.has(i))continue
   const remove=installed.has(i)||ring&&waitingCircle===i
@@ -742,9 +807,9 @@ c.aimTool=(id,e)=>{
 }
 c.strokeInfo=()=>last!=null&&pointer&&!drag&&!handle?{cut:erase||rightDrag,left:limit-R.size}:null
 function move(e){let [x,y]=cell(e)
-if(x<0||x>=23||y<0||y>=14)return
+if(x<0||x>=cols||y<0||y>=rows)return
 if(ringMode&&!rightDrag){
-let i=y*23+x
+let i=y*cols+x
 if(waitingCircle===i){waitingCircle=null;mode(false);return}
 if(circles.has(i)){if(!setCircle(i,false))return hint('请等车辆通过再改环岛',i)}
 else if(circles.size<rings&&R.has(i)&&!wet(i)&&circleJunction(i)){
@@ -757,12 +822,12 @@ if(!setCircle(i,true))return hint('请等车辆通过再改环岛',i)
 lights.delete(i)}
 else return hint(circles.size>=rings?'环岛库存不足':'选择陆地上的三岔或十字交汇处',i)
 mode(false);return}
-if(signal&&!rightDrag){let i=y*23+x
+if(signal&&!rightDrag){let i=y*cols+x
 if(lights.has(i))lights.delete(i)
 else if(R.has(i)&&lights.size<signals&&degree(i)>=3){if(!setCircle(i,false))return hint('请等车辆驶离交汇处',i);lights.add(i)}
 else return hint(lights.size>=signals?'红绿灯库存不足':'请选择三岔或十字交汇处',i)
 mode(false);return}
-if(high&&!rightDrag){let m=y*23+x
+if(high&&!rightDrag){let m=y*cols+x
 if(m!==start&&(!drivewayFree(m)||start!=null&&(!drivewayFree(start)||gates.includes(m)&&gates.includes(start))))return
 if(!R.has(m)||pending.has(m))return hint('请选择现有公路上的端点',m)
 if(start===null)start=m
@@ -770,12 +835,12 @@ else if(m===start)start=null
 else if(passes>links.length&&!express(start,m)&&!near(start).includes(m)){links.push([start,m]);revision++;sound.cue('lay');mode(false)}
 else hint('请拉开两个端点的距离',m)
 return}
-let target=y*23+x,previousPoint=strokeStart?.previousPoint
+let target=y*cols+x,previousPoint=strokeStart?.previousPoint
 if(!erase&&!rightDrag){
  let [wx,wy]=world(e),mouth=mouthAt(wx,wy)
  if(strokeStart)strokeStart.previousPoint=[wx,wy]
  const lot=D.includes(target)||wingReserved(target)||insideYard(wx,wy),gate=gates.indexOf(target)
- if(mouth>=0){target=gates[mouth];x=target%23;y=Math.floor(target/23)}
+ if(mouth>=0){target=gates[mouth];x=target%cols;y=Math.floor(target/cols)}
  else if(lot||gate>=0){return}
 
  // A stroke that has arrived at a shipyard is complete. Only a new stroke
@@ -790,24 +855,24 @@ if(last===target)return
 // A small overlap at tile boundaries absorbs sideways wobble during erasing.
 if((erase||rightDrag)&&(e.type==='pointermove'||e.type==='pointerup')){
  const [px,py]=world(e)
- if(Math.abs(px-X(last))<37)x=last%23
- if(Math.abs(py-Y(last))<37)y=Math.floor(last/23)
+ if(Math.abs(px-X(last))<37)x=last%cols
+ if(Math.abs(py-Y(last))<37)y=Math.floor(last/cols)
  target=atCell(x,y)
  if(target===last)return
 }
-let a=last%23,b=Math.floor(last/23),dx=x-a,dy=y-b,steps=Math.max(Math.abs(dx),Math.abs(dy))
+let a=last%cols,b=Math.floor(last/cols),dx=x-a,dy=y-b,steps=Math.max(Math.abs(dx),Math.abs(dy))
 if(!erase&&!rightDrag&&steps===1&&(!dx||!dy)&&e.type==='pointermove'){
 let [px,py]=world(e)
 let u=Math.abs(px-X(last)),v=Math.abs(py-Y(last))
 if(Math.max(u,v)<40)return
 // Do not create a short elbow while crossing a cell corner diagonally.
 if(Math.min(u,v)>.45*Math.max(u,v)){
- let diagonal=last+Math.sign(px-X(last))+23*Math.sign(py-Y(last))
+ let diagonal=last+Math.sign(px-X(last))+cols*Math.sign(py-Y(last))
  if(H.includes(last)||H.includes(target)||near(last).includes(diagonal)&&H.includes(diagonal))return
 }
 }
 for(let k=1;k<=steps;k++){
-let v=Math.round(b+dy*k/steps)*23+Math.round(a+dx*k/steps)
+let v=Math.round(b+dy*k/steps)*cols+Math.round(a+dx*k/steps)
 if(!erase&&!rightDrag&&k<steps&&gates.includes(v)&&
  (!previousPoint||!crossesMouth(gates.indexOf(v),previousPoint,world(e))))return
 if(!erase&&!rightDrag&&k<steps&&(H.includes(v)&&k+1<steps||D.includes(v))){hint('请绕开建筑',v);return}
@@ -821,7 +886,7 @@ let rightDrag=false,dragOrigin=null,strokeStart=null
 // An empty map has one tested direct crossing. The number of move
 // events in a straight drag must not alter its cost or require extra locks.
 function openingLine(){
- let a=H[0],b=gates[0],x=a%23,y=Math.floor(a/23),dx=b%23-x,dy=Math.floor(b/23)-y
+ let a=H[0],b=gates[0],x=a%cols,y=Math.floor(a/cols),dx=b%cols-x,dy=Math.floor(b/cols)-y
  let count=Math.max(Math.abs(dx),Math.abs(dy)),line=[a]
  for(let k=1;k<=count;k++)line.push(atCell(Math.round(x+dx*k/count),Math.round(y+dy*k/count)))
  return line
@@ -862,10 +927,10 @@ if(len<135||b.raw.some(([x,y])=>Math.abs(dx*(y-Y(src))-dy*(x-X(src)))>len*30))re
 let fresh=[...R].filter(i=>!b.r.has(i))
 if(fresh.some(i=>gates.includes(i)||wet(i)||cars.some(k=>k.p.includes(i)))||fresh.length<3)return
 if([...b.r].some(i=>!R.has(i))||[...b.roads].some(i=>!roads.has(i)))return
-if([...roads].some(k=>!b.roads.has(k)&&[Math.floor(k/512),k%512].some(i=>b.r.has(i)||!fresh.includes(i)&&i!==src&&i!==dst)))return
-let x=src%23,y=Math.floor(src/23),tx=u%23,ty=Math.floor(u/23),list=[]
+if([...roads].some(k=>!b.roads.has(k)&&[Math.floor(k/stride),k%stride].some(i=>b.r.has(i)||!fresh.includes(i)&&i!==src&&i!==dst)))return
+let x=src%cols,y=Math.floor(src/cols),tx=u%cols,ty=Math.floor(u/cols),list=[]
 while(x!==tx||y!==ty){
-x+=Math.sign(tx-x);y+=Math.sign(ty-y);let v=y*23+x
+x+=Math.sign(tx-x);y+=Math.sign(ty-y);let v=y*cols+x
 if(H.includes(v)||D.includes(v)||gates.includes(v)||wingReserved(v)||wet(v)||b.r.has(v)||!unlocked(v))return
 list.push(v)}
 if(gates.includes(src)&&!canJoin(src,list[0]))return
@@ -939,7 +1004,7 @@ function undoBuild(){
  draining=new Set()
  for(let id of roads){
   if(record.roads.includes(id))continue
-  let a=Math.floor(id/512),b=id%512
+  let a=Math.floor(id/stride),b=id%stride
   if(D.includes(a)&&record.R.includes(b)||D.includes(b)&&record.R.includes(a))continue
   draining.add(id)
  }
@@ -966,14 +1031,14 @@ function tryUndo(){
  for(let i of retired)remove(i)
  let newJunction=gates.some(v=>{
   if(degree(v)+links.filter(l=>l.includes(v)).length<=2)return false
-  let prior=current.roads.filter(id=>Math.floor(id/512)===v||id%512===v).length
+  let prior=current.roads.filter(id=>Math.floor(id/stride)===v||id%stride===v).length
   return prior+current.links.filter(l=>l[0]===v||l[1]===v).length<=2
  })
  if(newJunction||!safeLayout()){
   restoreBuild(current);draining=null;hint('车辆靠得太近，稍后再撤销');return true
  }
  for(let id of draining){
-  let a=Math.floor(id/512),b=id%512
+  let a=Math.floor(id/stride),b=id%stride
   flow.delete(direction(a,b));flow.delete(direction(b,a))
  }
  builds.pop();draining=null;inspection=null
@@ -1012,7 +1077,8 @@ let [a,b]=handle,[x,y]=world(e),dx=X(b)-X(a),dy=Y(b)-Y(a),len=Math.hypot(dx,dy)
 let nx=-dy/len,ny=dx/len,m=(X(a)+X(b))/2,n=(Y(a)+Y(b))/2
 let h=Math.max(-len*.5,Math.min(len*.5,(x-m)*nx+(y-n)*ny))
 for(let k=1;k<20;k++){let u=k/20,p=X(a)+dx*u,q=Y(a)+dy*u,w=4*u*(1-u)
-for(let [r,v,max] of [[p,nx*w,1380/base],[q,ny*w,840/base]])if(v&&r+v*h<16)h=(16-r)/v;else if(v&&r+v*h>max-16)h=(max-16-r)/v}
+const [l,top,right,bottom]=districtBounds()
+for(let [r,v,min,max] of [[p,nx*w,l,right],[q,ny*w,top,bottom]])if(v&&r+v*h<min+16)h=(min+16-r)/v;else if(v&&r+v*h>max-16)h=(max-16-r)/v}
 let old=handle.curve
 mapRevision++;handle.curve=[nx*h,ny*h]
 if(!safeLayout()){handle.curve=old;hint('车辆靠得太近，请稍后再调弯度')}
@@ -1020,8 +1086,8 @@ return}
 c.style.cursor=grab(e)?'grab':'crosshair'
 if(drag){let p=point(e);ox+=p[0]-drag[0];oy+=p[1]-drag[1];drag=p;clamp();return}
 if(strokeStart)strokeStart.raw.push(world(e))
-pointer=world(e);let [x,y]=cell(e);hover=x<0||x>=23||y<0||y>=14||!unlocked(y*23+x)?-1:y*23+x;if(last!==null)move(e)}
-c.onpointerup=e=>{let [ux,uy]=cell(e),end=uy*23+ux
+pointer=world(e);let [x,y]=cell(e);hover=x<0||x>=cols||y<0||y>=rows||!unlocked(y*cols+x)?-1:y*cols+x;if(last!==null)move(e)}
+c.onpointerup=e=>{let [ux,uy]=cell(e),end=uy*cols+ux
 let mouth=mouthAt(...world(e));if(mouth>=0)end=gates[mouth];else if(gates.includes(end)||D.includes(end)||wingReserved(end))end=-1
 if(last!==null||high&&start!=null&&end!==start&&e.button===0&&R.has(end)&&!handle&&!drag)move(e);
 if(!finishOpening(end))smoothStroke()
@@ -1047,14 +1113,14 @@ let nextHome=18,nextStation=43,nextDispatch=0
 const missedTrips=new Map()
 const names=['蓝','粉','橙','紫','绿','靛']
 function available(exclude=-1){
-return Array.from({length:322},(_,i)=>i).filter(i=>unlocked(i)&&!wet(i)&&!openNode(i)&&!wingReserved(i)&&!gates.includes(i)&&!near(i).some(v=>circles.has(v))&&i!==exclude&&near(i).some(v=>v>=0&&v<322&&v!==exclude&&unlocked(v)&&!wet(v)&&!cutsBank(i,v)&&!H.includes(v)&&!D.includes(v)))}
+return Array.from({length:cells},(_,i)=>i).filter(i=>unlocked(i)&&!wet(i)&&!openNode(i)&&!wingReserved(i)&&!gates.includes(i)&&!near(i).some(v=>circles.has(v))&&i!==exclude&&near(i).some(v=>v>=0&&v<cells&&v!==exclude&&unlocked(v)&&!wet(v)&&!cutsBank(i,v)&&!H.includes(v)&&!D.includes(v)))}
 function home(i,color){revision++;H.push(i);hc.push(color);born.set(i,t)}
 const served=Array(12).fill(0),large=new Set(),capacity=j=>large.has(j)?8:6
 // One local resume slot. Restore only into a fresh, unedited board.
 const resumeKey='qingyu-road-v1',arrayFields={H,D,hc,dc,Q,alarm,due,gates,served},setFields={R,roads,large,lights,circles,pending,cleared,riverCells}
 let checkpoint=null,nextWrite=0,storageWarned=false
 function snapshot(){
- let state={version:1,yardVersion:2,city:Number(marine),t,score,limit,base,bridges,passes,signals,rings,nextHome,nextStation,nextDispatch,speed,
+ let state={version:1,wide,yardVersion:2,city:Number(marine),t,score,limit,base,bridges,passes,signals,rings,nextHome,nextStation,nextDispatch,speed,
   runs,treeSeed,rotation:[...missedTrips],layout:c.lastLayout,waiting:!!$('pick').open,born:[...born],
   routes:links.map(l=>[l[0],l[1],l.curve]),fleet:cars.map(({pose,...k})=>k),reservations:[]}
  for(let [id,items] of Object.entries(arrayFields))state[id]=items
@@ -1068,11 +1134,12 @@ function snapshot(){
 function readSlot(){
  try{
   let a=JSON.parse(soundStorage.getItem(resumeKey))
-  if(!a||a.version!==1||!Number.isFinite(a.t)||!(a.t>0)||!Number.isFinite(a.score)||!(a.base>=1&&a.base<=1.55))return null
+  if(!a||a.version!==1||a.wide!=null&&typeof a.wide!=='boolean'||a.wide&&a.city!==0||!Number.isFinite(a.t)||!(a.t>0)||!Number.isFinite(a.score)||!(a.base>=(a.wide?23/39:1)&&a.base<=1.55))return null
   if(![...Object.keys(arrayFields),...Object.keys(setFields),'runs','routes','fleet','reservations','born'].every(k=>Array.isArray(a[k])))return null
-  if(a.D.length<1||a.D.length>12||a.H.length<1||a.H.length>36||a.H.length!==a.hc.length||
+  const size=a.wide?maxCells:322
+  if(a.served.length<a.D.length||a.D.length<1||a.D.length>(a.wide?size:12)||a.H.length<1||a.H.length>(a.wide?size:36)||a.H.length!==a.hc.length||
    !['dc','gates','Q','alarm','due'].every(k=>a[k].length===a.D.length))return null
-  let valid=v=>Number.isInteger(v)&&v>=0&&v<322
+  let valid=v=>Number.isInteger(v)&&v>=0&&v<size
   if(![...a.H,...a.D,...a.gates,...a.R,...a.riverCells].every(valid)||!a.fleet.every(k=>Array.isArray(k.p)&&k.p.length>=2&&k.p.every(valid)&&k.a>=0&&k.a<=k.p.length-1&&a.D[k.j]!=null))return null
   if(!['limit','bridges','passes','signals','rings','nextHome','nextStation','nextDispatch','treeSeed'].every(k=>Number.isFinite(a[k])&&a[k]>=0))return null
   if(!a.routes.every(l=>Array.isArray(l)&&valid(l[0])&&valid(l[1])&&(!l[2]||Array.isArray(l[2])&&l[2].length===2&&l[2].every(Number.isFinite))))return null
@@ -1095,6 +1162,7 @@ function resumeCaption(){
  return checkpoint&&!started&&!dead&&!R.size?'继续上局 · 第 '+(1+Math.floor(checkpoint.t/56))+' 周 · '+checkpoint.score+' 单':''
 }
 function applySnapshot(a){
+ configureGrid(a.wide===true)
  pinBirth.fill(-Infinity);pickups.length=0
  for(let [id,items] of Object.entries(arrayFields))items.splice(0,items.length,...a[id])
  for(let [id,items] of Object.entries(setFields)){items.clear();for(let v of a[id])items.add(v)}
@@ -1103,13 +1171,13 @@ function applySnapshot(a){
  n=D.length;lotWings.clear();compactLots.clear()
  for(let j=0;j<n;j++){if(wingFree(D[j],gates[j]))reserveWing(D[j],gates[j]);else compactLots.set(D[j],gates[j])}
  restoreLotSpacing()
- c.lastLayout=a.layout;waitingCircle=null;builds.length=0;draining=null;editing=null;flow.clear();flowClock=0
+ c.lastLayout=a.layout;expandForSpace=false;waitingCircle=null;builds.length=0;draining=null;editing=null;flow.clear();flowClock=0
  born.clear();for(let [k,v] of a.born)born.set(k,v)
  missedTrips.clear()
  if(Array.isArray(a.rotation))for(let pair of a.rotation){
   if(!Array.isArray(pair))continue
   let [key,count]=pair
-  if(Number.isInteger(key)&&key>=0&&key<322*n&&Number.isInteger(count)&&count>0&&count<=32)missedTrips.set(key,count)
+  if(Number.isInteger(key)&&key>=0&&key<cells*n&&Number.isInteger(count)&&count>0&&count<=32)missedTrips.set(key,count)
  }
  links=a.routes.map(([u,v,curve])=>{let l=[u,v];if(curve)l.curve=curve;return l})
  cars.length=0
@@ -1140,8 +1208,7 @@ function leavesExits(i,other=-1){
 return H.every(h=>near(h).some(v=>v!==i&&v!==other&&unlocked(v)&&!wet(v)&&!H.includes(v)&&!D.includes(v)&&!wingReserved(v)&&!cutsBank(h,v)))}
 // A vacant neighbour may itself be trapped behind a ring of shipyards.
 // Keep every parking entrance and at least one dry exit per garage on the same network.
-function keepsAccess(site,extra=-1){
- let fresh=extra<0?null:gateFor(site,extra)
+function keepsAccess(site,extra=-1,fresh=extra<0?null:gateFor(site,extra)){
  if(extra>=0&&fresh==null)return false
  let mouths=new Set(gates)
  if(fresh!=null)mouths.add(fresh)
@@ -1167,17 +1234,18 @@ function keepsAccess(site,extra=-1){
  return false
 }
 const homeSite=i=>inlandHome(i)&&D.every(d=>gap2(d,i)>=16)&&gates.every(g=>gap2(g,i)>=9)&&leavesExits(i)
-const depotSite=i=>!near(i).some(wet)&&X(i)>=43&&Y(i)>=43&&X(i)+43<=1380/base&&Y(i)+43<=840/base&&D.every(d=>gap2(d,i)>=4)&&H.every(v=>gap2(v,i)>=16)
+const depotSite=i=>!near(i).some(wet)&&inDistrict(X(i)-43,Y(i)-43,X(i)+43,Y(i)+43)&&D.every(d=>gap2(d,i)>=4)&&H.every(v=>gap2(v,i)>=16)
 // While the map fills, keep a few mutually compatible lots for later depots.
 // This affects random growth only. The player can still build on any free tile.
 function reserveLots(sites){
- if(n<4||n>=12)return []
+ if(n<4||!wide&&n>=12)return []
+ const remaining=wide?6:12-n
  let lots=[]
  for(let i of sites)if(lots.every(v=>gap2(i,v)>=4)){
   lots.push(i)
-  if(lots.length>2*(12-n)+2)return []
+  if(lots.length>2*remaining+2)return []
  }
- return lots.slice(0,13-n)
+ return lots.slice(0,remaining+1)
 }
 function district(color){
 let land=available(),houses=H.filter((_,i)=>hc[i]===color)
@@ -1192,9 +1260,42 @@ for(let pool of [adjacent,viable])while(pool.length){
  let i=pool.splice(Math.floor(Math.random()*pool.length),1)[0]
  if(keepsAccess(i))return i
 }}
+// When ordinary sampling fails, check all orientations before relaxing spacing.
+// A crowded district still needs a full dry apron and a reachable single entrance.
+function spareStation(land,color){
+ const homes=n<6?land.filter(homeSite):H.filter((_,i)=>hc[i]===color)
+ if(!homes.length)return
+ const sites=land.filter(d=>!near(d).some(wet)&&D.every(v=>gap2(d,v)>=4)&&H.every(v=>gap2(d,v)>=9))
+ for(const tight of [false,true]){
+  const choices=[]
+  for(const d of sites){
+   if(!tight&&!depotSite(d))continue
+   // Check expensive footprint constraints once per orientation, not per garage.
+   const minGap=tight?4:9
+   const entrances=possibleGates(d,null,minGap).filter(g=>!R.has(g)&&!near(g).some(v=>circles.has(v)))
+   if(!entrances.length)continue
+   for(const h of homes){
+    const distance=gap2(d,h)
+    if(distance<16||distance>144&&n<6)continue
+    for(const g of entrances){
+     if(gap2(g,h)<minGap)continue
+     const wing=wingOf(d,g)
+     if(near(wing).some(v=>H.includes(v)||v===h))continue
+     choices.push({d,h,g,wing,cost:Math.abs(Math.sqrt(distance)-7)+Math.sqrt(gap2(g,h))*.3})
+    }
+   }
+  }
+  choices.sort((a,b)=>a.cost-b.cost)
+  for(const {d,h,g,wing} of choices){
+   if(!leavesExits(d,h)||!keepsAccess(d,h,g))continue
+   const cost=bridgeCosts(h,d,wing)[g]
+   if(cost<=bridges-water()||passes>links.length)return {d,h,g}
+  }
+ }
+}
 function grow(){
-if(t>=nextStation&&n<12&&last===null&&!drag&&!handle){
-let color=n%6,land=available(),h,dest
+if(t>=nextStation&&(wide||n<12)&&last===null&&!drag&&!handle){
+let color=n%6,land=available(),h,dest,gate
 let sites=land.filter(depotSite),lots=reserveLots(sites)
 let homes=n<6?land.filter(homeSite):H.filter((_,i)=>hc[i]===color)
 if(n<6&&lots.length){
@@ -1219,16 +1320,26 @@ while(options.length){
  if(keepsAccess(i,h)){dest=i;break}
 }
 if(dest!==undefined)break}
+if(dest===undefined&&n>=4){
+ const spare=spareStation(land,color)
+ if(spare)({h,d:dest,g:gate}=spare)
+}
 if(dest!==undefined&&h!==undefined){
 if(n<6)home(h,color)
-revision++;gates.push(gateFor(dest,h));D.push(dest);reserveWing(dest,gates[n]);attachGate(gates[n]);dc.push(color);Q.push(1);alarm.push(0);due.push(t+demand(t).interval*LEVEL_ONE_ORDER_SCALE);born.set(dest,t);pinBirth[n]=t;n++;sound.cue('order')
+revision++;gates.push(gate??gateFor(dest,h));D.push(dest);reserveWing(dest,gates[n]);attachGate(gates[n]);dc.push(color);Q.push(1);alarm.push(0)
+// Give a second depot of the same colour one extra day before order two.
+due.push(t+demand(t).interval*LEVEL_ONE_ORDER_SCALE+(n>=6?8:0));born.set(dest,t);pinBirth[n]=t;served[n]=0;n++;sound.cue('order')
 nextStation=t+demand(t).station
 if(z>base+.001){
-let fits=i=>X(i)*z+ox>=28*z&&X(i)*z+ox<=1380-28*z&&Y(i)*z+oy>=28*z&&Y(i)*z+oy<=840-28*z
+let fits=i=>inDistrict((X(i)-28)*z/base+ox/base,(Y(i)-28)*z/base+oy/base,(X(i)+28)*z/base+ox/base,(Y(i)+28)*z/base+oy/base)
 if(!fits(dest)||!fits(h)||!fits(gates[n-1]))zoom(base)
 }
-}else nextStation=t+3}
-if(t>=nextHome&&last===null&&!drag&&!handle&&H.length<36-Math.max(0,6-n)){
+}else{
+ // If the last new colour cannot fit, open the outer strip on the next retry.
+ if(n===5)expandForSpace=true
+ nextStation=t+3
+}}
+if(t>=nextHome&&last===null&&!drag&&!handle&&H.length<(wide?Math.max(36,3*n):36)-Math.max(0,6-n)){
 let colors=[...new Set(dc)].sort((a,b)=>hc.filter(v=>v===a).length-hc.filter(v=>v===b).length)
 for(let color of colors){
 let i=district(color)
@@ -1256,7 +1367,7 @@ function dispatch(){
    if(!p)continue
    let k={j,h,p,a:0}
    if(!clearToMove(k))continue
-   choices.push({k,cost:p.cost+(slots===1 ? .22 : 0),key:j*322+h})
+   choices.push({k,cost:p.cost+(slots===1 ? .22 : 0),key:j*cells+h})
   }
   if(!choices.length)continue
   choices.sort((a,b)=>a.cost-b.cost)
@@ -1607,8 +1718,8 @@ function prepareGroves(){
 }
 function foliage(){
  let now=Date.now()
- for(let i=0;i<322;i++){
-  if(!scenery(i)||!unlocked(i))continue
+ for(let i=0;i<cells;i++){
+  if(!scenery(i)||!unlocked(i)||!visible(X(i),Y(i))&&!clearing.has(i))continue
   let k=(i+treeSeed)%6,coast=near(i).some(wet)
   let age=clearing.has(i)?(now-clearing.get(i))/360:0
   if(age>=1){clearing.delete(i);continue}
@@ -1624,7 +1735,7 @@ let viewLeft,viewTop,viewRight,viewBottom
 function visible(x,y){return x>viewLeft&&y>viewTop&&x<viewRight&&y<viewBottom}
 // The lake and the second river stay outside the buildable grid, even after expansion.
 function cityEdge(){
- if(viewLeft>-50)return
+ if(wide||viewLeft>-50)return
  if(marine){
   g.beginPath();g.moveTo(-650,-260);g.lineTo(-176,214)
   g.quadraticCurveTo(-118,272,-118,356);g.lineTo(-118,500)
@@ -1652,25 +1763,33 @@ function drawLand(){
  rect(1270,-160,670,475,180,pale)
  rect(1200,847,747,515,222,wash)
  rect(52,982,681,471,183,pale)
+ if(wide){
+  rect(1930,149,783,485,216,pale)
+  rect(2330,893,674,787,230,wash)
+  rect(799,1320,868,455,208,wash)
+  rect(1740,1244,612,418,204,pale)
+ }
  cityEdge()
  drawRiver()
+ if(wide)label('西 湖',450,575,26,'#478f98')
  foliage()
 }
 function renderLand(){drawLand()}
 function terrain(){
  renderLand()
 if(last!=null||stop||signal||ringMode||high||erase||$('bridge').className==='on'){
-let w=60*Math.floor((1380/base+4)/60),h=60*Math.floor((840/base+4)/60)
+let [left,top,right,bottom]=districtBounds()
+let w=60*Math.floor((right+4)/60),h=60*Math.floor((bottom+4)/60)
 let cutting=erase||rightDrag
 if(cutting){g.fillStyle=marine?'#a597946b':'#b69a9ca1';g.fillRect(-2000,-2000,5500,5500)}
-g.save();g.beginPath();g.rect(-2000,-2000,5500,2000);g.rect(-2000,0,2000,h);g.rect(w,0,3500-w,h);g.rect(-2000,h,5500,3000-h);g.clip()
+g.save();g.beginPath();g.rect(-2000,-2000,5500,2000+top);g.rect(-2000,top,2000+left,h-top);g.rect(w,top,3500-w,h-top);g.rect(-2000,h,5500,3000-h);g.clip()
 g.beginPath()
 let l=Math.floor((viewLeft+viewTop)/13)*13
 for(let m=l;m<=viewRight+viewBottom;m+=13){g.moveTo(m-viewTop,viewTop);g.lineTo(m-viewBottom,viewBottom)}
 ink(3,cutting?'#a945503d':marine?'#10233926':'#34405316');g.restore()
-g.beginPath();for(let x=0;x<=w;x+=60){g.moveTo(x,0);g.lineTo(x,h)}
-for(let y=0;y<=h;y+=60){g.moveTo(0,y);g.lineTo(w,y)}ink(cutting?2:1.35,cutting?(marine?'#fc8a8b98':'#ce52568c'):marine?'#ddf7ff4a':'#30415638')
-if($('bridge').className==='on')for(let i=0;i<322;i++)if(wet(i)&&unlocked(i))rect(X(i),Y(i),54,54,9,'#fffff84d')
+g.beginPath();for(let x=left;x<=w;x+=60){g.moveTo(x,top);g.lineTo(x,h)}
+for(let y=top;y<=h;y+=60){g.moveTo(left,y);g.lineTo(w,y)}ink(cutting?2:1.35,cutting?(marine?'#fc8a8b98':'#ce52568c'):marine?'#ddf7ff4a':'#30415638')
+if($('bridge').className==='on')for(let i of riverCells)if(unlocked(i))rect(X(i),Y(i),54,54,9,'#fffff84d')
 }
 
 }
@@ -2068,7 +2187,7 @@ function bridgeLanding(i,v,deck,lightsAtBank){
 }
 // The centreline is independent of pan, DPI, draw order and bank colours.
 // Retain one 20-point fillet per occupied bend. An edited arm replaces it.
-const bendsByCell=new Array(322)
+const bendsByCell=new Array(maxCells)
 function appendBend(path,a,i,b){
  let arc=bendsByCell[i]
  if(!arc||arc.a!==a||arc.b!==b){
@@ -2293,7 +2412,7 @@ g.restore()
 if(!c.layer)staticMap()
 }
 // Time is the simulation clock, so pausing also freezes the order animation.
-const pinBirth=new Float64Array(12).fill(-Infinity),pickups=[]
+const pinBirth=new Float64Array(maxCells).fill(-Infinity),pickups=[]
 // Clockwise from twelve o'clock. Rendering and pickup share the same anchors.
 const pinRing=Array.from({length:8},(_,m)=>[13*Math.sin(m*Math.PI/4),-13*Math.cos(m*Math.PI/4)])
 function orderX(j,m){return large.has(j)?pinRing[m][0]:(m%3-1)*10.5}
@@ -2337,7 +2456,7 @@ function drawPickups(){
   g.restore()
  }
 }
-const booked=new Uint8Array(12),onRoad=new Set(),restoreHomes=new Set()
+const booked=new Uint16Array(maxCells),onRoad=new Set(),restoreHomes=new Set()
 function draw(){
 let {w,h,s,x:mx,y:my}=viewport(),d=Math.min(2,c.dpr||1)
 if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
@@ -2357,7 +2476,7 @@ if(v==null||roads.has(edge(h,v)))continue
 restoreHomes.add(h)
 if(H.includes(v))restoreHomes.add(v)
 g.beginPath();g.moveTo(X(h),Y(h));g.lineTo(X(v),Y(v));ink(28,road())}
-booked.fill(0);onRoad.clear()
+booked.fill(0,0,n);onRoad.clear()
 for(let k of cars){
  onRoad.add(k.h)
  if(!k.back&&(k.turn==null||k.turn<parkIn(k)))booked[k.j]++
@@ -2393,7 +2512,7 @@ drawPickups()
 badgeTargets.length=0
 let badgeScale=Math.min(1.75,Math.max(1,.84/(s*z)))
 for(let j=0;j<n;j++){
-let x=X(D[j]),y=Y(D[j]),v=gates[j]===D[j]-23?y+39:gates[j]===D[j]+23?y-39:y-32
+let x=X(D[j]),y=Y(D[j]),v=gates[j]===D[j]-cols?y+39:gates[j]===D[j]+cols?y-39:y-32
 if(alarm[j]>0){
  // Keep the cargo and the lot visible. The small timer is also a touch target.
  let q=heading(j),[rx,ry]=lotRoof(j)

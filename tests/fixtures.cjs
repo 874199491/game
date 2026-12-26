@@ -44,5 +44,6 @@ hint('路网演练 · 可自由修路')
 }
 if(testMode==='harbor')harbor()
 `
- return src.replace('\nnewHarbor()\n',()=> '\nnewHarbor()\nconst testMode='+mode+'\nif(testMode){'+start+'}\n')
+ // Synthetic networks use legacy 23-column tile IDs.
+ return src.replace('configureGrid(!marine)',()=> 'configureGrid(!marine&&!('+mode+'))').replace('\nnewHarbor()\n',()=> '\nnewHarbor()\nconst testMode='+mode+'\nif(testMode){'+start+'}\n')
 }

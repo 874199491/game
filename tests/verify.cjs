@@ -7,20 +7,20 @@ const entry=fs.readFileSync(path.join(folder,'game.js'),'utf8')
 const logic=require('./fixtures.cjs')(fs.readFileSync(path.join(folder,'core.js'),'utf8'),'modeName').replace('return {frame,resetClock',`return {
   junction(kind){
    riverCells.clear();lotWings.clear();compactLots.clear();H[0]=26;D[0]=28;gates[0]=29
-   const i=120
+   const i=wide?atCell(17,10):120
    rings=1;signals=1;refreshTools()
    R.add(i)
    for(let v of [i-1,i+1]){
     R.add(v);roads.add(edge(i,v))
    }
-   if(kind==='ramp'){passes=1;R.add(i+69);links.push([i,i+69])}
-   else if(kind!=='straight'){R.add(i-23);roads.add(edge(i,i-23))}
-   if(kind==='cross'){R.add(i+23);roads.add(edge(i,i+23))}
-   if(kind==='wet')riverCells.add(i+23)
-   if(kind==='bend'){R.add(i-22);roads.add(edge(i-23,i-22))}
+   if(kind==='ramp'){passes=1;R.add(i+3*cols);links.push([i,i+3*cols])}
+   else if(kind!=='straight'){R.add(i-cols);roads.add(edge(i,i-cols))}
+   if(kind==='cross'){R.add(i+cols);roads.add(edge(i,i+cols))}
+   if(kind==='wet')riverCells.add(i+cols)
+   if(kind==='bend'){R.add(i-cols+1);roads.add(edge(i-cols,i-cols+1))}
    revision++;return i
   },
-  screen(i){let v=viewport();return {clientX:v.x+(X(i)*z+ox)*v.s,clientY:v.y+(Y(i)*z+oy)*v.s,identifier:1}},
+  width:cols,screen(i){let v=viewport();return {clientX:v.x+(X(i)*z+ox)*v.s,clientY:v.y+(Y(i)*z+oy)*v.s,identifier:1}},
   weekly(w=1){t=w*56;reward()},home:H[0],gate:gates[0],connection:()=>roads.has(edge(gates[0],D[0]))&&degree(gates[0])===2&&!roads.has(edge(gates[0],gates[0]+23)),
   frame,resetClock`)
 const failures=[]
@@ -82,7 +82,7 @@ function simulate(width,height,inset,home,cache=true,kind){
    tap(game.get().buttons.find(x=>x.id==='del'))
    down(core.screen(i-1));moveTo(at(p.clientX,p.clientY-.55*(off.clientX-p.clientX)))
    release(at(p.clientX,p.clientY-.55*(off.clientX-p.clientX)))
-   assert(!game.get().scene.R.has(i));assert(game.get().scene.R.has(i-23))
+   assert(!game.get().scene.R.has(i));assert(game.get().scene.R.has(i-core.width))
    return false
   }else if(kind==='drag'){
    events.TouchStart({touches:[at(b.x,b.y)]});events.TouchMove({touches:[p]})
@@ -102,6 +102,7 @@ function simulate(width,height,inset,home,cache=true,kind){
   return placed
  }
  let first=game.get().core
+ assert.equal(first.width,39)
  tap(game.get().buttons[0]);tap(game.get().buttons[0])
  assert.notEqual(game.get().core.home,first.home)
  checkArea()
@@ -110,7 +111,7 @@ function simulate(width,height,inset,home,cache=true,kind){
  assert(game.get().scene.bridges<=1)
  assert(!game.get().buttons.some(b=>b.id==='palette'))
  tap(game.get().buttons.find(b=>b.id==='city'));checkArea()
- tap(game.get().buttons[1]);assert(game.get().scene.marine)
+ tap(game.get().buttons[1]);assert(game.get().scene.marine);assert.equal(game.get().core.width,23)
  tap(game.get().buttons.find(b=>b.id==='city'));tap(game.get().buttons[0]);assert(!game.get().scene.marine)
  checkArea();tap(game.get().buttons[0]);assert(game.get().controls.menu.open)
  checkArea();let pausedAt=game.get().scene.t

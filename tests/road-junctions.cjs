@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const file=process.argv[2]||path.join(__dirname,'../wechat/core.js')
-const source=fs.readFileSync(file,'utf8')
+// Recorded junctions use the original 23-column board.
+const source=fs.readFileSync(file,'utf8').replace('configureGrid(!marine)','configureGrid(false)')
 function run(test,args=[]){
  const mod={},ui={},store={}
  let seed=13,math=Object.create(Math)

@@ -12,14 +12,15 @@ function check(){
  let passes=[]
  g=new Proxy({stroke(line){if(line)passes.push({points:line.points,w:this.lineWidth})}},
   {get:(o,k)=>o[k]??(()=>{})})
- let m=96
+ const roadClient=typeof cols!=='undefined',stepY=roadClient?cols:23
+ let m=roadClient?atCell(24,14):96
  H[0]=24;D[0]=149;gates[0]=148
  riverCells.clear();riverCells.add(m)
  function layout(arms){
   roads.clear();R.clear();R.add(m)
   for(let v of arms){R.add(v);roads.add(edge(m,v))}
   passes=[];streets()
-  let deck=passes.find(p=>p.w===49)
+  let deck=passes.find(p=>p.w===(roadClient?39:49))
   assert(deck)
   assert.equal(passes.at(-1).w,28)
   for(let p of passes)assert(p.points.flat().every(Number.isFinite))
@@ -32,7 +33,7 @@ function check(){
   assert.equal(deck.length,25)
   assert(water()===1)
  }
- for(let arms of [[73,95,118,119],[73,95,97,119],[72,73,74,118,119,120]]){
+ for(let arms of [[m-stepY,m-1,m+stepY-1,m+stepY],[m-stepY,m-1,m+1,m+stepY],[m-stepY-1,m-stepY,m-stepY+1,m+stepY-1,m+stepY,m+stepY+1]]){
   let deck=layout(arms)
   let waterline=passes.at(-1).points
   assert.deepEqual(deck.slice(0,arms.length*2),waterline.slice(0,arms.length*2))
@@ -40,8 +41,17 @@ function check(){
   riverCells.delete(arms[0])
  }
  roads.clear();R.clear();riverCells.clear();D[0]=m
- for(let step of [1,-1,23,-23]){
+ for(let step of [1,-1,stepY,-stepY]){
   gates[0]=m-step
+  if(roadClient){
+   assert.equal(verticalLot(0),Math.abs(step)===1)
+   const wing=wingOf(m,gates[0])
+   assert(wingFree(m,gates[0]))
+   riverCells.add(wing);assert(!wingFree(m,gates[0]));riverCells.clear()
+   R.add(wing);assert(!wingFree(m,gates[0]));R.clear()
+   warehouseShadow(0);building(m,C[0],true)
+   continue
+  }
   let a=apron(0)
   assert((a.front+a.rear)*(a.left+a.right)>2*82*59)
   let side=Math.abs(step)===1?step*23:-step/23
