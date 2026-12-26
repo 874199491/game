@@ -78,9 +78,21 @@ function check(){
  sound.hide(false);playback(true,1);assert.equal(stop,true)
  playback(false,2);started=true;nextHome=nextStation=nextDispatch=due[0]=Infinity
  t=50.95;played.length=0
- for(let i=0;i<80;i++){advance();simulate(.04*speed)}
+ for(let i=0;i<80&&!$('pick').open;i++){advance();simulate(.04*speed)}
  assert.deepEqual(played,['week5','week4','week3','week2','week1','finish'])
- assert($('pick').open);$('pick').close()
+ assert($('pick').open);played.length=0
+ sound.cue('order');take(0);take(0);sound.cue('pickup')
+ assert.deepEqual(played.splice(0),['claim'])
+ for(let i=0;i<10;i++)advance()
+ due[0]=t;Q[0]=0;simulate(.025)
+ for(let i=0;i<20;i++){sound.cue('order');sound.cue('pickup')}
+ sound.cue('relief');sound.cue('relief');sound.cue('pickup')
+ assert.deepEqual(played.splice(0),['order','pickup','relief'])
+ for(let i=0;i<16;i++)advance()
+ sound.setLevel('effects',0);sound.cue('claim');sound.cue('order')
+ assert.equal(played.length,0)
+ sound.setLevel('effects',90);sound.cue('order')
+ assert.deepEqual(played.splice(0),['order'])
  played.length=0;alarm[0]=11.95;Q[0]=capacity(0)
  for(let i=0;i<64;i++){advance();simulate(.08)}
  assert(dead);assert.deepEqual(played,['warn','warn','warn','timeout'])
@@ -89,3 +101,14 @@ const code=require('./fixtures.cjs')(core,JSON.stringify('normal')).replace('ret
 new Function('module','Date','assert','played','stops','advance','data','setTimeout','clearTimeout','flush',code)(m,{now:()=>now},assert,played,stops,()=>{now+=85},data,schedule,id=>pendingTimers.delete(id),flush)
 m.exports({speaker,style:{}},{},$,{getItem:k=>data[k],setItem:(k,v)=>data[k]=v},null,null,'',()=>{})
 console.log('PASS | 4 previews, cancel, road edits, throttle, mute, background, 2x weekly cadence, warning and timeout')
+
+for(const id of ['order','pickup','relief','claim']){
+ const wav=fs.readFileSync(path.join(__dirname,'../wechat/sound',id+'.wav'))
+ assert.equal(wav.readUInt32LE(24),24000)
+ assert.equal(wav.readUInt32LE(40),wav.length-44)
+ let peak=0
+ for(let i=44;i<wav.length;i+=2)peak=Math.max(peak,Math.abs(wav.readInt16LE(i)))
+ assert(peak>2000&&peak<18000)
+ assert.equal(wav.readInt16LE(wav.length-2),0)
+}
+console.log('PASS | 4 feedback clips, weekly priority, single claim, dense orders and zero volume')

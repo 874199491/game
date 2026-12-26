@@ -78,7 +78,10 @@ function gameAudio(){
   unlock(){if(!pool.size){sample('lay0');sample('erase')}},
   play(id){let a=sample(id);if(!a)return
    if(active.has(a))a.stop()
-   active.add(a);a.play()},
+   active.add(a);a.play()
+   if(id==='week5')sample('finish')
+   if(id==='finish')sample('claim')
+   if(id==='order')sample('pickup')},
   stop(){for(let a of active)try{a.stop()}catch{}active.clear()}
  }
 }
@@ -149,44 +152,50 @@ function icon(id,x,y,r,fg,bg){
   break
  case 'menuBtn':for(let j of [-6,0,6])line(-8,j,8,j);break
  case 'fit':for(let k=0;k<4;k++){line(-8,-3,-8,-8,-3,-8);g.rotate(Math.PI/2)}break
- case 'del':line(-9,2,2,-9,9,-2,-2,9,-9,2,-4,-3,3,4);line(-3,9,10,9);break
- case 'ring':
-  g.lineWidth=3.4
-  g.beginPath();g.arc(0,0,7.4,0,2*Math.PI);g.stroke()
-  for(let i=0;i<3;i++){line(0,-8,0,-12);g.rotate(2*Math.PI/3)}
-  break
- case 'link':
-  g.lineWidth=3
-  line(-8,-10,-3,-5);line(3,5,8,10)
-  line(-11,6,6,-11);line(-6,11,11,-6)
+ case 'del':
+  g.lineWidth=2.3
+  line(-11,3,1,-9,10,0,1,9,-5,9,-11,3)
+  line(-6,-2,3,7);line(4,9,11,9)
   break
  case 'pen':
-  // Flat road tiles share a single silhouette at both UI sizes.
-  g.rotate(-Math.PI/4)
-  for(let i=2;i>=0;i--){
-   let offset=(i-1)*3.5
-   box(-offset,offset,22,12,2.8,bg)
-   box(-offset,offset,20,10,2,fg)
+  // A single curving road, with negative space for the centre markings.
+  g.lineWidth=2.6
+  for(let dx of [-5.6,5.6]){
+   g.beginPath();g.moveTo(dx-5,10);g.quadraticCurveTo(dx-5,3,dx,0)
+   g.quadraticCurveTo(dx+5,-3,dx+5,-10);g.stroke()
   }
-  for(let i=-1;i<=1;i++)box(3.5+i*5.6,-3.5,3.4,1.5,.7,bg)
+  g.lineWidth=1.9;line(-5,10,-4.5,7);line(-1.5,1.1,1.5,-1.1);line(4.5,-7,5,-10)
   break
  case 'bridge':
-  g.lineWidth=2.2
-  line(-12,4,12,4);line(-7,-8,-7,8);line(7,-8,7,8)
-  g.beginPath();g.moveTo(-12,0);g.quadraticCurveTo(-8,-1,-7,-7)
-  g.quadraticCurveTo(0,4,7,-7);g.quadraticCurveTo(8,-1,12,0);g.stroke()
+  g.lineWidth=2.5
+  line(-12,0,12,0);line(-8,-7,-8,7);line(8,-7,8,7)
+  g.beginPath();g.moveTo(-8,-7);g.quadraticCurveTo(0,3,8,-7);g.stroke()
+  g.lineWidth=1.8;line(-11,9,-6,8,-1,9,5,8,11,9)
   break
- case 'lamp':
-  box(0,0,12,24,3,fg)
-  for(let y of [-7,0,7]){
-   for(let d of [-1,1]){
-    g.beginPath();g.moveTo(5*d,y-2.5);g.lineTo(9*d,y-2.5)
-    g.quadraticCurveTo(9*d,y+1,5*d,y+2);g.fillStyle=fg;g.fill()
-   }
-   dot(0,y,2.45,bg)
+ case 'link':
+  g.rotate(-Math.PI/4);g.lineWidth=2.5
+  for(let x of [-3,3]){line(x,-11,x,-7);line(x,7,x,11)}
+  line(-12,-3.5,12,-3.5);line(-12,3.5,12,3.5)
+  for(let x of [-9,9])line(x,-5.5,x,5.5)
+  break
+ case 'ring':
+  g.lineWidth=2.5
+  for(let j=0;j<3;j++){
+   g.beginPath();g.arc(0,0,8.5,-Math.PI/2,-.06);g.stroke()
+   line(5,-3,8.5,0,11.5,-3.5)
+   g.rotate(2*Math.PI/3)
   }
   break
- case 'pan':for(let k=0;k<4;k++){line(0,0,0,-10);line(-4,-6,0,-10,4,-6);g.rotate(Math.PI/2)}break
+ case 'lamp':
+  box(0,0,14.5,24,7,fg)
+  for(let y of [-5,5]){
+   dot(0,y,4.5,bg);dot(0,y,3.5,y<0?'#fa6357':'#12bd86')
+  }
+  break
+ case 'pan':
+  g.lineWidth=2.4
+  for(let k=0;k<4;k++){line(0,-4,0,-11);line(-3.5,-7.5,0,-11,3.5,-7.5);g.rotate(Math.PI/2)}
+  dot(0,0,1.8,fg);break
  case 'pause':box(-4,0,5,17,1,fg);box(4,0,5,17,1,fg);break
  default:for(let u of id==='fast'?[-6,4]:[0]){g.beginPath();g.moveTo(u-4,-8);g.lineTo(u+6,0);g.lineTo(u-4,8);g.fillStyle=fg;g.fill()}
  }
@@ -202,24 +211,21 @@ function accent(id){
  return id==='del'?'#ff967c':id==='pan'?'#66e1c8':gold
 }
 function tool(id,x,y,r,count,chosen){
- const has=count!==undefined,size=2*r+8
- const face=chosen?(id==='del'?'#b84339':id==='pan'?'#117969':ink):paper
- const fg=chosen?paper:id==='del'?'#bd5143':id==='pan'?'#197a76':ink
- const off=count===0&&!chosen, lift=chosen?5:0
- g.save();g.translate(x,y-lift)
- // Floating keys with a raised active face and a separate stock counter.
- box(1,4,size+2,size+1,15,'#103e4f35')
- box(0,2,size+2,size+1,15,chosen?deep:'#9eafa8')
- box(0,0,size+2,size+1,15,chosen?accent(id):'#fffef9')
- box(0,0,size-2,size-3,13,face)
- if(off)g.globalAlpha=.45
- icon(id,0,has?-3:0,r+1,fg,face)
- g.globalAlpha=1
+ const has=count!==undefined,rad=r+3.5,off=count===0&&!chosen
+ const face=chosen?(id==='del'?'#b84538':'#123e50'):paper
+ const fg=chosen?paper:id==='del'?'#c44e42':ink
+ g.save();g.translate(x,y-(chosen?3:0))
+ dot(0,2,rad+1,'#153e4933')
+ if(chosen)dot(0,0,rad+1.7,accent(id))
+ dot(0,0,rad,face)
+ if(off)g.globalAlpha=.42
+ icon(id,0,has?-2:0,r+1,fg,face)
  if(has){
-  let cy=size/2-2,w=count>99?34:count>9?28:22
-  box(0,cy,w+3,19,10,chosen?deep:paper)
-  box(0,cy,w,16,8,chosen?accent(id):off?'#e1e5de':ink)
-  text(count,0,cy,12,chosen?deep:off?'#59666c':paper)
+  g.globalAlpha=1
+  const w=count>99?29:count>9?23:17,cy=rad-2
+  box(0,cy,w+2,16,8,face)
+  box(0,cy,w,14,7,chosen?gold:off?'#dee4dc':ink)
+  text(count,0,cy,11,chosen?deep:off?'#59666c':paper)
  }
  g.restore()
 }
@@ -478,6 +484,7 @@ function paint(s){
  }
  offerAt=null
  controlsBar(s,r,y,rowY)
+ if(!blocked()&&!s.dead)gestureBadge()
  if(delivery)deliverSupplies(s)
  routeCard=null
  let note=$('guide').textContent
@@ -578,7 +585,34 @@ function pair(ts){
   distance:Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
 }
 const blocked=()=>$('confirmNew').open||$('menu').open||$('pick').open
-let pressed=null,modalBounds=null,routeCard=null
+let pressed=null,modalBounds=null,routeCard=null,aim=null,strokePoint=null
+function previewTool(id,p){
+ const target=port.aimTool(id,p)
+ aim={id,p,target}
+}
+function clearAim(){
+ if(aim)port.aimTool(null)
+ aim=null
+}
+function dropTool(id,p){
+ const target=port.aimTool(id,p)
+ clearAim()
+ if(!target)return
+ $(id).onclick()
+ const event={...p,...target,type:'pointerdown'}
+ port.onpointerdown(event);port.onpointerup({...event,type:'pointerup'});port.onpointerleave()
+}
+function gestureBadge(){
+ const info=strokePoint&&port.strokeInfo()
+ if(!aim&&!info)return
+ const p=aim?aim.p:strokePoint
+ const x=Math.max(left+40,Math.min(W-right-40,p.clientX)),y=p.clientY<top+84?p.clientY+46:p.clientY-48
+ const fill=aim?(!aim.target||aim.target.remove?'#b8483f':aim.target.wait?'#925e13':'#087976'):info.cut?'#b8483f':deep
+ const value=aim?(!aim.target?'×':aim.target.remove?'−':aim.target.wait?'…':'✓'):info.left
+ const id=aim?aim.id:info.cut?'del':'pen'
+ box(x,y+2,66,29,14,'#14384630');box(x,y,66,29,14,fill)
+ text(toolNames[id],x-12,y,12,paper);text(value,x+16,y,14,paper)
+}
 function inside(p,b,pad=0){
  return Math.abs(p.clientX-b.x)<=b.w/2+pad&&Math.abs(p.clientY-b.y)<=b.h/2+pad
 }
@@ -588,6 +622,7 @@ function dismissPanel(){
  else if(!scene.dead)$('menu').close()
 }
 function cancel(){
+ clearAim();strokePoint=null
  if(pressed?.b?.slider)port.sound.setLevel(pressed.b.slider,pressed.initial)
  port.interaction++;port.onpointercancel();port.onpointerleave()
  pressed=null;contact=null;dirty=false;pinch=null
@@ -603,7 +638,7 @@ wx.onTouchStart(e=>{
  if(!blocked()&&routeCard&&inside(p,routeCard))b=routeCard
  // A button only fires on release. A second finger can still begin navigation.
  if(b){
-  pressed={b,p,tool:b.tool,modal:blocked()}
+  pressed={b,p,tool:b.tool,source:b.tool&&['ring','lamp'].includes(b.id)?b:null,modal:blocked()}
   if(b.slider){pressed.initial=port.sound.levels[b.slider];b.fn(p,true)}
   return
  }
@@ -612,6 +647,7 @@ wx.onTouchStart(e=>{
  }
  if(blocked()||scene.dead)return
  contact=p;dirty=false
+ if($('ring').className==='on'||$('lamp').className==='on')previewTool($('ring').className==='on'?'ring':'lamp',p)
 })
 wx.onTouchMove(e=>{
  port.interaction++
@@ -629,6 +665,10 @@ wx.onTouchMove(e=>{
    else if(Math.abs(p.clientY-b.y)>b.h/2+8)pressed=null
    return
   }
+  if(pressed.source&&!blocked()){
+   if(p.clientY<pressed.source.y-pressed.source.h/2-4){pressed.lifted=true;previewTool(pressed.source.id,p)}
+   else clearAim()
+  }
   if(pressed.tool){pressed.p=p;pressed.b=buttons.find(item=>item.tool&&inside(p,item))}
   else if(pressed.outside){if(inside(p,modalBounds))pressed=null}
   else if(b.slider){pressed.p=p;b.fn(p,true)}
@@ -637,20 +677,26 @@ wx.onTouchMove(e=>{
  }
  if(!contact||!e.touches.length||blocked())return
  let p=touch(e.touches[0],'pointermove')
+ if(aim){previewTool(aim.id,p);return}
  if(!dirty){
   if(Math.hypot(p.clientX-contact.clientX,p.clientY-contact.clientY)<5)return
   port.closeRoute();port.onpointerdown(contact);dirty=true
  }
- port.onpointermove(p)
+ strokePoint=p;port.onpointermove(p)
 })
 wx.onTouchEnd(e=>{
  port.interaction++
  let pt=e.changedTouches&&e.changedTouches[0]
  if(pinch){pinch=e.touches.length>1?pair(e.touches):null;return}
  if(pressed){
-  let {b,p,modal,outside,tool}=pressed;pressed=null
+  let {b,p,modal,outside,tool,source,lifted}=pressed;pressed=null
   let end=pt?touch(pt):p
+  clearAim()
   if(blocked()!==modal)return
+  if(source&&!scene.dead&&end.clientY<source.y-source.h/2&&!buttons.some(item=>inside(end,item))){
+   dropTool(source.id,end);return
+  }
+  if(lifted)return
   if(outside){if(!inside(end,modalBounds)&&Math.hypot(end.clientX-p.clientX,end.clientY-p.clientY)<10)dismissPanel()}
   else if(tool){let target=buttons.find(item=>item.tool&&inside(end,item));if(target)target.fn(end)}
   else if(b.slider||inside(end,b,5))b.fn(end)
@@ -658,7 +704,13 @@ wx.onTouchEnd(e=>{
  }
  if(!contact)return
  if(blocked()||scene.dead){cancel();return}
- let end=pt?touch(pt,'pointerup'):contact
+ let end=pt?touch(pt,'pointerup'):aim?.p||strokePoint||contact
+ strokePoint=null
+ if(aim){
+  if(buttons.some(item=>inside(end,item)))clearAim()
+  else dropTool(aim.id,end)
+  contact=null;dirty=false;return
+ }
  let tap=!dirty&&Math.hypot(end.clientX-contact.clientX,end.clientY-contact.clientY)<5
  if(!tap||!port.inspectTap(contact)){
   if(!tap)port.closeRoute()

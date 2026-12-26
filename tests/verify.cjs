@@ -5,11 +5,26 @@ const {performance}=require('node:perf_hooks')
 const folder=path.resolve(__dirname,'../wechat')
 const entry=fs.readFileSync(path.join(folder,'game.js'),'utf8')
 const logic=require('./fixtures.cjs')(fs.readFileSync(path.join(folder,'core.js'),'utf8'),'modeName').replace('return {frame,resetClock',`return {
+  junction(kind){
+   riverCells.clear();lotWings.clear();compactLots.clear();H[0]=26;D[0]=28;gates[0]=29
+   const i=120
+   rings=1;signals=1;refreshTools()
+   R.add(i)
+   for(let v of [i-1,i+1]){
+    R.add(v);roads.add(edge(i,v))
+   }
+   if(kind==='ramp'){passes=1;R.add(i+69);links.push([i,i+69])}
+   else if(kind!=='straight'){R.add(i-23);roads.add(edge(i,i-23))}
+   if(kind==='cross'){R.add(i+23);roads.add(edge(i,i+23))}
+   if(kind==='wet')riverCells.add(i+23)
+   if(kind==='bend'){R.add(i-22);roads.add(edge(i-23,i-22))}
+   revision++;return i
+  },
   screen(i){let v=viewport();return {clientX:v.x+(X(i)*z+ox)*v.s,clientY:v.y+(Y(i)*z+oy)*v.s,identifier:1}},
   weekly(w=1){t=w*56;reward()},home:H[0],gate:gates[0],connection:()=>roads.has(edge(gates[0],D[0]))&&degree(gates[0])===2&&!roads.has(edge(gates[0],gates[0]+23)),
   frame,resetClock`)
 const failures=[]
-function simulate(width,height,inset,home,cache=true){
+function simulate(width,height,inset,home,cache=true,kind){
  let seed=13,t=0,frame,draws=0,blits=0,events={},data={}
  let math=Object.create(Math)
  math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
@@ -42,6 +57,50 @@ function simulate(width,height,inset,home,cache=true){
  }
  checkArea()
  assert(!game.get().controls.confirmNew.open)
+ if(kind){
+  const core=game.get().core,i=core.junction(kind)
+  step(4)
+  const id=kind.startsWith('lamp')?'lamp':'ring'
+  const b=game.get().buttons.find(x=>x.id===id),p=core.screen(i)
+  const from=at(b.x,b.y),off=core.screen(i+1),near=at(p.clientX+(off.clientX-p.clientX)*.61,p.clientY)
+  const down=q=>events.TouchStart({touches:[q]})
+  const moveTo=q=>{events.TouchMove({touches:[q]});step(2)}
+  const release=q=>{events.TouchEnd({touches:[],changedTouches:[q]});step(4)}
+  const installed=()=>game.get().scene[id==='ring'?'circles':'lights'].has(i)
+  assert(b&&b.count===1)
+  if(['lampDrag','snap','cancel','back','pinch'].includes(kind)){
+   down(from);moveTo(near);assert(!installed())
+   if(kind==='cancel')events.TouchCancel()
+   else if(kind==='back'){moveTo(from);release(from);assert.equal(game.get().controls.pen.className,'on')}
+   else if(kind==='pinch'){events.TouchStart({touches:[near,off]});release(near)}
+   else release(near)
+   step(3)
+  }else if(kind==='slide'||kind==='lampSlide'){
+   tap(b);down(p);moveTo(off);step(2);assert(!installed())
+   moveTo(near);release(near)
+  }else if(kind==='erase'){
+   tap(game.get().buttons.find(x=>x.id==='del'))
+   down(core.screen(i-1));moveTo(at(p.clientX,p.clientY-.55*(off.clientX-p.clientX)))
+   release(at(p.clientX,p.clientY-.55*(off.clientX-p.clientX)))
+   assert(!game.get().scene.R.has(i));assert(game.get().scene.R.has(i-23))
+   return false
+  }else if(kind==='drag'){
+   events.TouchStart({touches:[at(b.x,b.y)]});events.TouchMove({touches:[p]})
+   events.TouchEnd({touches:[],changedTouches:[p]});step(5)
+  }else{
+   tap(b);assert.equal(game.get().controls.ring.className,'on')
+   tap({x:p.clientX,y:p.clientY})
+  }
+  const placed=installed()
+  const stock=()=>game.get().buttons.find(x=>x.id===id).count
+  if(placed){
+   assert.equal(stock(),0)
+   tap(game.get().buttons.find(x=>x.id==='undo'))
+   assert(!installed())
+  }
+  assert.equal(stock(),1)
+  return placed
+ }
  let first=game.get().core
  tap(game.get().buttons[0]);tap(game.get().buttons[0])
  assert.notEqual(game.get().core.home,first.home)
@@ -157,6 +216,13 @@ function simulate(width,height,inset,home,cache=true){
  let q=(a,p)=>a.sort((a,b)=>a-b)[Math.ceil(a.length*p)-1]
  return {screen:width+'x'+height,cache,score,p50ms:+q(samples,.5).toFixed(3),p95ms:+q(samples,.95).toFixed(3),medianCalls:q(commands,.5),blits}
 }
+for(const [w,h,inset,bottom] of [[568,320,0,0],[844,390,47,21],[932,430,59,21]]){
+ for(const kind of ['tee','cross','drag','ramp','bend','wet','straight','lampDrag','lampSlide','snap','slide','back','cancel','pinch','erase']){
+  const placed=simulate(w,h,inset,bottom,true,kind)
+  assert.equal(placed,!['wet','straight','back','cancel','pinch','erase'].includes(kind),w+' ring '+kind)
+ }
+}
+console.log('PASS | 45 WeChat placement, cancellation and erase scenarios')
 const results=[]
 for(let i=0;i<3;i++)results.push(simulate(844,390,47,21))
 results.push(simulate(568,320,0,0),simulate(932,430,59,21),simulate(844,390,47,21,false))

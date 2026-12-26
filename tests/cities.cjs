@@ -11,6 +11,11 @@ const probe=`
   t=Math.min(nextHome,nextStation);if(n===12)t=nextHome
   expand();grow()
  }
+ for(let j=0;j<n;j++){
+  const [x,y]=lotRoof(j),[l,top,r,bottom]=lotBounds(D[j],gates[j])[0]
+  assert(x-17>l+8&&x+25<r-8&&y-17>top+8&&y+26<bottom-8)
+  for(let k=0;k<j;k++)assert(!lotsConflict(lotBounds(D[j],gates[j]),lotBounds(D[k],gates[k])))
+ }
  assert(H.every(inlandHome))
  assert(n>=6)
  assert.equal(JSON.stringify([runs,Array.from(riverCells),treeSeed]),map)

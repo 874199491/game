@@ -42,12 +42,13 @@ function resumed(){
  let state=JSON.parse(snapshot())
  for(let k of cars)assert.deepEqual(k.pose,footprint(k))
  playback(false,1)
- for(let i=0;i<360;i++)simulate(.04)
+ for(let i=0;i<700;i++)simulate(.04)
  assert(score>state.score)
  return state
 }
 function busy(){
- for(let i=0;i<500;i++){
+ for(let i=0;i<1800;i++){
+  if($('pick').open)$('pick').close()
   simulate(.025)
   if(cars.some(k=>k.turn!=null)&&cars.some(k=>k.back)&&cars.some(k=>!k.back&&k.turn==null))break
  }

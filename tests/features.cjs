@@ -26,7 +26,7 @@ function edits(){
  function stroke(a,b=a,button=0){
   c.onpointerdown(touch(a,button));c.onpointerup(touch(b,button));c.onlostpointercapture()
  }
- stroke(H[0],D[0]);assert(connected(H[0],0));assert.equal(builds.length,1)
+ stroke(H[0],gates[0]);assert(connected(H[0],0));assert.equal(builds.length,1)
  $('undo').onclick();assert(!R.size&&!roads.size&&!canUndo())
  bridges=1;stroke(57,59);assert.equal(water(),1);undoBuild();assert.equal(water(),0)
  assert.equal(bridges,1);assert(!canUndo())
@@ -51,7 +51,7 @@ function edits(){
  $('link').onclick();stroke(118,121);assert.equal(links.length,1)
  undoBuild();assert.equal(links.length,0)
  undoBuild();undoBuild();assert(!canUndo()&&!R.size)
- stroke(H[0],D[0]);simulate(.1);assert.equal(cars.length,1)
+ stroke(H[0],gates[0]);simulate(.1);assert.equal(cars.length,1)
  let active=cars[0],mid=active.p[2]
  stroke(mid,mid,2);assert(pending.has(mid))
  undoBuild();assert(!pending.size&&cars[0]===active&&connected(H[0],0))

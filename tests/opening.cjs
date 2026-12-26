@@ -4,7 +4,7 @@ const core=fs.readFileSync(require('node:path').resolve(__dirname,'../wechat/cor
 const totals=[]
 function play(steps,reverse,aim){
  Object.assign(c,{clientWidth:1024,clientHeight:460,margin:36,getBoundingClientRect:()=>({left:0,top:0}),setPointerCapture(){}})
- let v=viewport(),a=H[0],b=aim?gates[0]:D[0]
+ let v=viewport(),a=H[0],b=gates[0]
  if(reverse)[a,b]=[b,a]
  let finger=(type,f)=>({type,clientX:v.x+(X(a)+(X(b)-X(a))*f)*z*v.s,clientY:v.y+(Y(a)+(Y(b)-Y(a))*f)*z*v.s,button:0,pointerId:1})
  c.onpointerdown(finger('pointerdown',0))
@@ -15,7 +15,7 @@ function play(steps,reverse,aim){
 let math=Object.create(Math),mod={},seed
 math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
 new Function('module','Math',core.replace('return {frame,resetClock',()=> 'return ('+play.toString()+')(...modeName)\nreturn {frame,resetClock'))(mod,math)
-for(let [steps,reverse,aim] of [[1,0,0],[40,0,0],[40,0,1],[40,1,0],[40,1,1]]){
+for(let [steps,reverse,aim] of [[1,0,1],[40,0,1],[40,1,1]]){
  let fail=0,boats=0,tiles=0,causes={}
  for(let i=0;i<1000;i++){
   seed=(i*871429)>>>0
